@@ -1,0 +1,1033 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Inside the POSIX Shell</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* Layout: sticky table of contents on the left, one reading column on the right; code and diagrams scroll inside their own boxes. */
+:root{
+  --bg:#F4F5F8; --surface:#FFFFFF; --code:#ECEEF3; --ink:#161A22; --ink-2:#4A5262; --ink-3:#7A8292;
+  --rule:#D9DDE5; --accent:#2B57CF; --accent-soft:#E3EAFB; --warn:#965700; --warn-soft:#FAEFD9;
+  --ok:#1D6E46; --ok-soft:#DDF0E6; --term:#14171F; --term-ink:#D9DEE8; --term-blue:#7FA3FF;
+  --hl-k:#7A3FB8; --hl-s:#9A4A00; --hl-c:#6F7787; --hl-f:#1F56C8;
+  --f-display:"Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;
+  --f-body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1116; --surface:#161920; --code:#1B1F28; --ink:#E3E6EC; --ink-2:#A7AEBB; --ink-3:#737B8A;
+  --rule:#2A2F3A; --accent:#80A4FF; --accent-soft:#1A2444; --warn:#E3AE5C; --warn-soft:#33270F;
+  --ok:#6CC79A; --ok-soft:#12301F; --term:#0A0C10; --term-ink:#D9DEE8; --term-blue:#80A4FF;
+  --hl-k:#C59BFF; --hl-s:#E9B474; --hl-c:#7E8696; --hl-f:#8FB0FF; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1116; --surface:#161920; --code:#1B1F28; --ink:#E3E6EC; --ink-2:#A7AEBB; --ink-3:#737B8A;
+  --rule:#2A2F3A; --accent:#80A4FF; --accent-soft:#1A2444; --warn:#E3AE5C; --warn-soft:#33270F;
+  --ok:#6CC79A; --ok-soft:#12301F; --term:#0A0C10; --term-ink:#D9DEE8; --term-blue:#80A4FF;
+  --hl-k:#C59BFF; --hl-s:#E9B474; --hl-c:#7E8696; --hl-f:#8FB0FF; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.62;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1160px;margin:0 auto;display:grid;grid-template-columns:210px minmax(0,1fr);gap:56px;padding-block:40px 96px}
+nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 24px);align-self:start;font-size:13.5px}
+nav.toc .lbl{font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin-bottom:10px}
+nav.toc ol{list-style:none;margin:0;padding:0;display:grid;gap:2px;counter-reset:t}
+nav.toc a{display:block;padding:5px 10px;border-radius:6px;color:var(--ink-2);text-decoration:none;border-left:2px solid transparent}
+nav.toc a:hover{color:var(--ink);background:var(--surface)}
+nav.toc a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+main{min-width:0;max-width:800px}
+@media (max-width:960px){.wrap{grid-template-columns:minmax(0,1fr);gap:24px}
+  nav.toc{position:static}
+  nav.toc ol{display:flex;flex-wrap:wrap;gap:6px}
+  nav.toc a{border:1px solid var(--rule);padding:3px 10px;border-radius:99px}}
+
+h1,h2,h3,h4{font-family:var(--f-display);text-wrap:balance;line-height:1.15;margin:0}
+h1{font-size:clamp(2.3rem,5vw,3.4rem);letter-spacing:-.02em;font-weight:700}
+h2{font-size:1.85rem;letter-spacing:-.01em;font-weight:700;margin-bottom:14px}
+h3{font-size:1.25rem;font-weight:600;margin:34px 0 10px}
+h4{font-family:var(--f-body);font-size:1rem;font-weight:600;margin:22px 0 6px}
+p{margin:0 0 14px;max-width:68ch}
+section{padding-top:64px;scroll-margin-top:16px}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:12px}
+.lede{font-size:1.15rem;color:var(--ink-2);max-width:62ch;margin-top:16px}
+a{color:var(--accent)}
+code,.mono{font-family:var(--f-mono);font-size:.86em}
+:not(pre)>code{background:var(--code);padding:1px 5px;border-radius:4px;white-space:nowrap}
+ul.plain{padding-left:20px;margin:0 0 14px;max-width:68ch}
+ul.plain li{margin-bottom:6px}
+
+/* terminal */
+.term{background:var(--term);color:var(--term-ink);border-radius:10px;font-family:var(--f-mono);font-size:13.5px;line-height:1.7;margin-top:28px;overflow:hidden}
+.term .bar{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid #ffffff14}
+.term .bar i{width:10px;height:10px;border-radius:50%;background:#ffffff26;display:block}
+.term pre{margin:0;padding:14px 18px 18px;overflow-x:auto}
+.term .p{color:var(--term-blue)}
+.term .o{color:#9AA3B3}
+
+/* code */
+.codeblock{margin:14px 0 18px;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:var(--code)}
+.codeblock .src{display:flex;justify-content:space-between;gap:12px;font-family:var(--f-mono);font-size:11.5px;color:var(--ink-3);padding:6px 12px;border-bottom:1px solid var(--rule);background:var(--surface)}
+pre.code{margin:0;padding:12px 14px;overflow-x:auto;font-family:var(--f-mono);font-size:12.8px;line-height:1.6;tab-size:4}
+.hk{color:var(--hl-k)} .hs{color:var(--hl-s)} .hc{color:var(--hl-c);font-style:italic} .hf{color:var(--hl-f)}
+
+/* tables */
+.tbl{overflow-x:auto;margin:14px 0 20px;border:1px solid var(--rule);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);font-weight:500;background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td code{white-space:normal}
+
+/* figures */
+figure{margin:20px 0 24px}
+.fig{overflow-x:auto;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:16px}
+.fig svg{display:block;width:100%;height:auto;min-width:640px;color:var(--ink)}
+figcaption{font-size:13.5px;color:var(--ink-2);margin-top:8px;max-width:68ch}
+svg .box{fill:var(--surface);stroke:var(--rule);stroke-width:1.5}
+svg .box-hi{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
+svg .box-warn{fill:var(--warn-soft);stroke:var(--warn);stroke-width:1.5}
+svg .t1{font-family:var(--f-mono);font-size:13px;font-weight:700;fill:var(--ink)}
+svg .t2{font-family:var(--f-body);font-size:11.5px;fill:var(--ink-2)}
+svg .lab{font-family:var(--f-mono);font-size:11px;fill:var(--ink-2)}
+svg .lab-hi{font-family:var(--f-mono);font-size:11px;fill:var(--accent)}
+svg .ln{stroke:var(--ink-3);stroke-width:1.4;fill:none}
+svg .ln-hi{stroke:var(--accent);stroke-width:2;fill:none}
+svg .dash{stroke-dasharray:5 4}
+svg .bar-warn{fill:var(--warn)} svg .bar-ok{fill:var(--ok)}
+svg .ah{fill:var(--ink-3)} svg .ah-hi{fill:var(--accent)}
+
+/* callouts */
+.note{border:1px solid var(--rule);background:var(--surface);border-radius:8px;padding:12px 16px;margin:16px 0;font-size:14.5px;max-width:72ch}
+.note.warn{background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 40%,transparent)}
+.note b{font-weight:600}
+
+/* feature map */
+.fmap{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:18px 0}
+.fmap div{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:10px 12px;font-size:14px;min-width:0}
+.fmap b{display:block;font-weight:600}
+.fmap span{font-family:var(--f-mono);font-size:12px;color:var(--ink-3)}
+
+/* trace steps */
+ol.steps{list-style:none;margin:20px 0 0;padding:0;counter-reset:s}
+ol.steps>li{counter-increment:s;position:relative;padding:0 0 26px 46px;border-left:1.5px solid var(--rule);margin-left:14px}
+ol.steps>li:last-child{border-left-color:transparent}
+ol.steps>li::before{content:counter(s);position:absolute;left:-15px;top:-2px;width:28px;height:28px;border-radius:50%;
+  background:var(--surface);border:1.5px solid var(--accent);color:var(--accent);font-family:var(--f-mono);font-size:12px;font-weight:700;display:grid;place-items:center}
+ol.steps h4{margin:0 0 6px;font-size:1.05rem}
+ol.steps .where{font-family:var(--f-mono);font-size:12px;color:var(--ink-3);margin-bottom:6px}
+.phase{font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin:8px 0 14px 0;padding-left:0}
+
+/* module cards */
+.mod{border-top:1px solid var(--rule);padding-top:20px;margin-top:28px}
+.mod h3{margin-top:0;font-family:var(--f-mono);font-size:1.05rem;font-weight:700}
+.mod .role{color:var(--ink-2);margin-bottom:10px}
+dl.fns{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:6px 16px;margin:10px 0 14px;font-size:14.5px}
+dl.fns dt{font-family:var(--f-mono);font-size:12.5px;color:var(--accent);padding-top:2px}
+dl.fns dd{margin:0;color:var(--ink-2)}
+@media (max-width:560px){dl.fns{grid-template-columns:minmax(0,1fr)} dl.fns dd{margin-bottom:8px}}
+
+/* playground */
+.play{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:16px;margin-top:18px}
+.play label{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.inrow{display:flex;align-items:center;gap:8px;margin:6px 0 10px;background:var(--term);border-radius:8px;padding:10px 12px}
+.inrow .p{font-family:var(--f-mono);font-size:13px;color:var(--term-blue);white-space:nowrap}
+.inrow input{flex:1;min-width:0;background:transparent;border:0;color:var(--term-ink);font-family:var(--f-mono);font-size:14px;outline:none}
+.inrow:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.presets button{font-family:var(--f-mono);font-size:12px;background:var(--bg);color:var(--ink-2);border:1px solid var(--rule);border-radius:99px;padding:4px 10px;cursor:pointer}
+.presets button:hover{color:var(--ink);border-color:var(--ink-3)}
+.presets button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.out{display:grid;gap:12px}
+.job{border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.job .hd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--rule);font-family:var(--f-mono);font-size:12.5px}
+.pill{font-family:var(--f-mono);font-size:11px;padding:1px 8px;border-radius:99px;border:1px solid var(--rule);color:var(--ink-2);background:var(--surface)}
+.pill.b{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.pill.w{color:var(--warn);border-color:var(--warn);background:var(--warn-soft)}
+.pill.g{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
+.job .bd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+.job .bd>div{padding:10px 12px;min-width:0}
+.job .bd>div+div{border-left:1px solid var(--rule)}
+.job pre{margin:0;font-family:var(--f-mono);font-size:12px;line-height:1.55;overflow-x:auto;white-space:pre}
+.job ul{margin:0;padding-left:18px;font-size:13.5px;color:var(--ink-2)}
+.job ul li{margin-bottom:4px}
+.job .sub{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin-bottom:6px}
+@media (max-width:640px){.job .bd{grid-template-columns:minmax(0,1fr)} .job .bd>div+div{border-left:0;border-top:1px solid var(--rule)}}
+.msg{font-size:14px;color:var(--ink-2);padding:6px 2px}
+
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <div class="lbl">Contents</div>
+  <ol>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#architecture">Architecture</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#playground">Parser playground</a></li>
+    <li><a href="#trace">End-to-end trace</a></li>
+    <li><a href="#modules">Module reference</a></li>
+    <li><a href="#signals">Signals &amp; jobs</a></li>
+    <li><a href="#limits">Behaviours &amp; limits</a></li>
+    <li><a href="#build">Build &amp; run</a></li>
+  </ol>
+</nav>
+
+<main>
+<header>
+  <div class="eyebrow">AOS Assignment 2 · C++17 · 11 source files · 1,712 lines</div>
+  <h1>Inside the POSIX Shell</h1>
+  <p class="lede">A walkthrough of every module in this shell, how they connect, and what happens in the code from the moment you press a key to the moment the next prompt appears.</p>
+  <div class="term" aria-label="Example session">
+    <div class="bar"><i></i><i></i><i></i></div>
+<pre><span class="p">&lt;you@devbox:~&gt;</span> ls -l | grep cpp &gt; out.txt ; sleep 5 &amp;
+<span class="o">[48213]</span>
+<span class="p">&lt;you@devbox:~&gt;</span> cd src ; pwd
+<span class="o">/home/you/posix/src</span>
+<span class="p">&lt;you@devbox:~/src&gt;</span> search parse.cpp
+<span class="o">True</span>
+<span class="p">&lt;you@devbox:~/src&gt;</span> pinfo
+<span class="o">Process Status -- {R}
+memory -- 2271
+Executable Path -- ~/shell</span></pre>
+  </div>
+</header>
+
+<!-- ============ OVERVIEW ============ -->
+<section id="overview">
+  <h2>Overview</h2>
+  <p>The program is a read–parse–execute loop. <code>main()</code> asks a hand-written line editor for one line of input, splits that line on <code>;</code> into independent commands, turns each command into a <code>Pipe</code> structure (stages separated by <code>|</code>, each with its own redirections), and hands it to the executor. The executor either runs a built-in directly inside the shell process or forks a child and calls <code>execvp</code>. Then the loop prints the prompt again.</p>
+  <p>Two details shape everything else. First, <code>~</code> means <em>the directory the shell was started in</em>, not <code>$HOME</code>: <code>main()</code> stores <code>getcwd()</code> into <code>homedir</code> at startup. Second, the terminal is put into raw mode only while a line is being typed, and restored before any command runs, so programs you launch see a normal terminal.</p>
+  <h3>Feature → file map</h3>
+  <div class="fmap">
+    <div><b>Prompt <code>&lt;user@host:cwd&gt;</code></b><span>prompt.cpp</span></div>
+    <div><b>Line editing, TAB completion, arrows</b><span>cmdlineedit.cpp</span></div>
+    <div><b>History (20 kept, persisted)</b><span>history.cpp</span></div>
+    <div><b>Tokenising, <code>;</code> <code>|</code> <code>&amp;</code> <code>&lt; &gt; &gt;&gt;</code></b><span>parse.cpp</span></div>
+    <div><b>Pipes, fork/exec, waiting</b><span>execution.cpp</span></div>
+    <div><b><code>cd pwd echo ls</code> + dispatcher</b><span>buildcommands.cpp</span></div>
+    <div><b><code>pinfo</code> from <code>/proc</code></b><span>pinfo.cpp</span></div>
+    <div><b><code>search</code> (recursive)</b><span>search.cpp</span></div>
+    <div><b>Ctrl-C, Ctrl-Z, child reaping</b><span>signal.cpp</span></div>
+    <div><b>Trim, file open helpers, <code>rwx</code> string</b><span>utils.cpp</span></div>
+    <div><b>Structs, globals, prototypes</b><span>include/shell.hpp</span></div>
+    <div><b>The REPL loop</b><span>main.cpp</span></div>
+  </div>
+</section>
+
+<!-- ============ ARCHITECTURE ============ -->
+<section id="architecture">
+  <h2>Architecture</h2>
+  <p>Every <code>.cpp</code> file includes one header, <code>include/shell.hpp</code>, which pulls in the system headers, declares the three structs and the shared globals, and prototypes every cross-file function. There are no classes; modules talk through free functions and four global variables.</p>
+
+  <figure>
+    <div class="fig">
+<svg viewBox="0 0 1040 475" role="img" aria-label="Module call graph: main calls readcmdline in cmdlineedit, split_semicolons and parse_pipe in parse, and run_pipeline in execution. execution calls run_built in buildcommands or forks a child that calls execvp. buildcommands dispatches to pinfo, search and history. signal handlers send signals to the foreground child via f_pid.">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah-hi"/></marker>
+  </defs>
+  <!-- edges -->
+  <path class="ln-hi" d="M450 70V105H145V136" marker-end="url(#ah)"/>
+  <text class="lab-hi" x="200" y="98" text-anchor="middle">readcmdline()</text>
+  <path class="ln-hi" d="M500 70V136" marker-end="url(#ah)"/>
+  <text class="lab-hi" x="508" y="112">split + parse_pipe()</text>
+  <path class="ln-hi" d="M550 70V105H875V136" marker-end="url(#ah)"/>
+  <text class="lab-hi" x="730" y="98" text-anchor="middle">run_pipeline(p)</text>
+  <path class="ln" d="M585 45H786" marker-end="url(#a)"/>
+  <text class="lab" x="688" y="38" text-anchor="middle">singalhandle()</text>
+  <path class="ln dash" d="M945 70V136" marker-end="url(#a)"/>
+  <text class="lab" x="952" y="108">kill(f_pid)</text>
+  <path class="ln" d="M415 50H300V256" marker-end="url(#a)"/>
+  <text class="lab" x="308" y="232">load / add / save</text>
+  <path class="ln" d="M95 190V256" marker-end="url(#a)"/>
+  <text class="lab" x="102" y="232">prompt()</text>
+  <path class="ln" d="M215 190V256" marker-end="url(#a)"/>
+  <text class="lab" x="222" y="214">↑ ↓</text>
+  <path class="ln" d="M500 190V256" marker-end="url(#a)"/>
+  <text class="lab" x="508" y="232">trimming()</text>
+  <path class="ln" d="M830 190V225H685V256" marker-end="url(#a)"/>
+  <text class="lab" x="757" y="218" text-anchor="middle">fork()</text>
+  <path class="ln" d="M915 190V256" marker-end="url(#a)"/>
+  <text class="lab" x="922" y="232">run_built()</text>
+  <path class="ln" d="M800 310V376" marker-end="url(#a)"/>
+  <path class="ln" d="M930 310V376" marker-end="url(#a)"/>
+  <path class="ln" d="M850 310V455H275V314" marker-end="url(#a)"/>
+  <text class="lab" x="560" y="448" text-anchor="middle">build_history()</text>
+  <!-- boxes -->
+  <rect class="box-hi" x="415" y="20" width="170" height="50" rx="7"/><text class="t1" x="500" y="41" text-anchor="middle">main.cpp</text><text class="t2" x="500" y="58" text-anchor="middle">REPL loop</text>
+  <rect class="box" x="790" y="20" width="170" height="50" rx="7"/><text class="t1" x="875" y="41" text-anchor="middle">signal.cpp</text><text class="t2" x="875" y="58" text-anchor="middle">SIGINT · SIGTSTP · SIGCHLD</text>
+  <rect class="box-hi" x="60" y="140" width="170" height="50" rx="7"/><text class="t1" x="145" y="161" text-anchor="middle">cmdlineedit.cpp</text><text class="t2" x="145" y="178" text-anchor="middle">raw-mode line editor</text>
+  <rect class="box-hi" x="415" y="140" width="170" height="50" rx="7"/><text class="t1" x="500" y="161" text-anchor="middle">parse.cpp</text><text class="t2" x="500" y="178" text-anchor="middle">text → Pipe struct</text>
+  <rect class="box-hi" x="790" y="140" width="170" height="50" rx="7"/><text class="t1" x="875" y="161" text-anchor="middle">execution.cpp</text><text class="t2" x="875" y="178" text-anchor="middle">pipes, fork, wait</text>
+  <rect class="box" x="20" y="260" width="150" height="50" rx="7"/><text class="t1" x="95" y="281" text-anchor="middle">prompt.cpp</text><text class="t2" x="95" y="298" text-anchor="middle">prompt + globals</text>
+  <rect class="box" x="200" y="260" width="150" height="50" rx="7"/><text class="t1" x="275" y="281" text-anchor="middle">history.cpp</text><text class="t2" x="275" y="298" text-anchor="middle">~/.shell_history</text>
+  <rect class="box" x="415" y="260" width="170" height="50" rx="7"/><text class="t1" x="500" y="281" text-anchor="middle">utils.cpp</text><text class="t2" x="500" y="298" text-anchor="middle">trim · open · rwx</text>
+  <rect class="box" x="610" y="260" width="150" height="50" rx="7"/><text class="t1" x="685" y="281" text-anchor="middle">child process</text><text class="t2" x="685" y="298" text-anchor="middle">dup2 → execvp()</text>
+  <rect class="box" x="790" y="260" width="170" height="50" rx="7"/><text class="t1" x="875" y="281" text-anchor="middle">buildcommands.cpp</text><text class="t2" x="875" y="298" text-anchor="middle">cd pwd echo ls</text>
+  <rect class="box" x="720" y="380" width="120" height="50" rx="7"/><text class="t1" x="780" y="401" text-anchor="middle">pinfo.cpp</text><text class="t2" x="780" y="418" text-anchor="middle">/proc/&lt;pid&gt;</text>
+  <rect class="box" x="860" y="380" width="120" height="50" rx="7"/><text class="t1" x="920" y="401" text-anchor="middle">search.cpp</text><text class="t2" x="920" y="418" text-anchor="middle">recursive walk</text>
+</svg>
+    </div>
+    <figcaption>The blue spine is the REPL: <code>main</code> reads a line, parses it, executes it. Everything else hangs off one of those three calls. The dashed edge is indirect: the signal handlers never call the executor, they read the <code>f_pid</code> global it sets and send the signal to that process.</figcaption>
+  </figure>
+
+  <h3>Layers</h3>
+  <div class="tbl"><table>
+    <tr><th>Layer</th><th>Files</th><th>Job</th></tr>
+    <tr><td>Control</td><td><code>main.cpp</code></td><td>Startup, the loop, the <code>exit</code> check.</td></tr>
+    <tr><td>Input</td><td><code>cmdlineedit.cpp</code>, <code>prompt.cpp</code>, <code>history.cpp</code></td><td>Draw the prompt, read keys one byte at a time, edit the buffer, complete names, recall history.</td></tr>
+    <tr><td>Parsing</td><td><code>parse.cpp</code>, <code>utils.cpp</code></td><td>Turn a line into a list of <code>Pipe</code> structs.</td></tr>
+    <tr><td>Execution</td><td><code>execution.cpp</code></td><td>Create pipes, fork, wire file descriptors, wait or return immediately.</td></tr>
+    <tr><td>Built-ins</td><td><code>buildcommands.cpp</code>, <code>pinfo.cpp</code>, <code>search.cpp</code>, <code>history.cpp</code></td><td>Commands that run inside the shell process with stdout temporarily redirected.</td></tr>
+    <tr><td>Process control</td><td><code>signal.cpp</code></td><td>Forward Ctrl-C / Ctrl-Z to the running child, reap finished background children.</td></tr>
+  </table></div>
+
+  <h3>Shared state</h3>
+  <p>All four globals are declared <code>extern</code> in the header and defined at the top of <code>prompt.cpp</code>. The rest of the state is file-private (<code>static</code>).</p>
+  <div class="tbl"><table>
+    <tr><th>Variable</th><th>Defined in</th><th>Written by</th><th>Read by</th></tr>
+    <tr><td><code>bool runn = true</code></td><td>prompt.cpp</td><td><code>main</code> (on <code>exit</code>), line editor (on Ctrl-D)</td><td><code>main</code> loop condition</td></tr>
+    <tr><td><code>string homedir</code></td><td>prompt.cpp</td><td><code>main</code> at startup (= launch directory)</td><td><code>tpath</code>, <code>cd</code>, <code>ls ~</code>, <code>pinfo</code></td></tr>
+    <tr><td><code>string prevdir</code></td><td>prompt.cpp</td><td><code>build_cd</code> after each successful <code>chdir</code></td><td><code>cd -</code></td></tr>
+    <tr><td><code>pid_t f_pid = -1</code></td><td>prompt.cpp</td><td><code>launch_seg</code> before/after <code>waitpid</code></td><td>signal handlers, <code>pinfo</code></td></tr>
+    <tr><td><code>deque HISTORY</code>, <code>hind</code></td><td>history.cpp (static)</td><td><code>loadhisory</code>, <code>addhistory</code>, arrow keys</td><td>arrow keys, <code>history</code></td></tr>
+    <tr><td><code>termios o_terminos</code></td><td>cmdlineedit.cpp (static)</td><td><code>enable()</code></td><td><code>disable()</code></td></tr>
+  </table></div>
+</section>
+
+<!-- ============ DATA MODEL ============ -->
+<section id="data-model">
+  <h2>Data model</h2>
+  <p>The parser's output is three nested structs. They are shaped to match what the executor needs: one <code>Pipe</code> per <code>;</code>-separated command, one <code>cmdseg</code> per <code>|</code> stage, and each stage carries its own redirections.</p>
+  <div class="codeblock"><div class="src"><span>include/shell.hpp</span><span>lines 23–35</span></div>
+<pre class="code">struct redir{
+    string in, out_o, out_a; // &lt;,&gt;,&gt;&gt;
+};
+struct cmdseg{
+    vector&lt;string&gt; arg;      // argv: program name + arguments, operators removed
+    redir r;                 // per-stage redirections
+    bool s_is_build=false;   // true if arg[0] is a built-in
+};
+struct Pipe{
+    vector&lt;cmdseg&gt;seg;       // stages left to right
+    bool bgrnd=false;        // line ended with '&amp;'
+};</pre></div>
+  <p>Note that <code>redir</code> keeps <code>&gt;</code> and <code>&gt;&gt;</code> in two separate fields (<code>out_o</code> = overwrite, <code>out_a</code> = append) instead of one path plus a flag. An empty string means "not redirected". For example, <code>cat &lt; in.txt | wc -l &gt;&gt; log.txt</code> becomes:</p>
+  <div class="codeblock"><div class="src"><span>conceptual value</span><span></span></div>
+<pre class="code">Pipe{ bgrnd=false, seg=[
+  cmdseg{ arg=["cat"],       r={in="in.txt", out_o="", out_a=""},       s_is_build=false },
+  cmdseg{ arg=["wc","-l"],   r={in="",       out_o="", out_a="log.txt"}, s_is_build=false }
+]}</pre></div>
+</section>
+
+<!-- ============ PLAYGROUND ============ -->
+<section id="playground">
+  <h2>Parser playground</h2>
+  <p>Type any command line. This box runs a JavaScript port of <code>split_semicolons</code>, <code>parse_pipe</code>, <code>tokenise</code> and <code>redirections</code> from <code>parse.cpp</code>, follows the same <code>exit</code> rule as <code>main()</code>, and shows the structs the C++ code would build plus how <code>execution.cpp</code> would run them. It runs nothing.</p>
+  <div class="play">
+    <label for="cmdin">Command line</label>
+    <div class="inrow"><span class="p">&lt;you@devbox:~&gt;</span><input id="cmdin" type="text" spellcheck="false" autocomplete="off" value="ls -l | grep cpp &gt; out.txt ; sleep 5 &amp;"></div>
+    <div class="presets" id="presets"></div>
+    <div class="out" id="out" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- ============ TRACE ============ -->
+<section id="trace">
+  <h2>End-to-end trace</h2>
+  <p>This follows one real session line through the code, from starting the binary to the next prompt:</p>
+  <div class="term" style="margin-top:8px"><pre><span class="p">&lt;you@devbox:~&gt;</span> ls -l | grep cpp &gt; out.txt ; sleep 5 &amp;</pre></div>
+  <p style="margin-top:14px">It exercises a built-in inside a pipeline, an external program with output redirection, and a background job.</p>
+
+  <ol class="steps">
+    <li>
+      <div class="phase">Startup</div>
+      <h4><code>main()</code> initialises state</h4>
+      <div class="where">src/main.cpp:3–9</div>
+<div class="codeblock"><div class="src"><span>src/main.cpp</span><span>3–9</span></div>
+<pre class="code">int main() {
+    char cwd[4096];
+    getcwd(cwd, sizeof(cwd));
+    homedir=cwd;          // "~" = launch directory
+    prevdir.clear();      // "cd -" has nowhere to go yet
+    singalhandle();       // install SIGCHLD / SIGINT / SIGTSTP handlers
+    loadhisory();         // read ~/.shell_history into the deque</pre></div>
+      <p><code>singalhandle()</code> uses <code>sigaction</code> for <code>SIGCHLD</code> with <code>SA_RESTART | SA_NOCLDSTOP</code> (restart interrupted system calls; don't notify on a child merely stopping) and plain <code>signal()</code> for <code>SIGINT</code> and <code>SIGTSTP</code>. Because the shell catches Ctrl-C and Ctrl-Z itself, pressing them can never kill or suspend the shell. <code>loadhisory()</code> builds the history path from <code>$HOME</code> (falling back to <code>getpwuid</code>) and keeps the last 20 non-empty lines.</p>
+    </li>
+
+    <li>
+      <div class="phase">Reading the line</div>
+      <h4>The prompt is drawn</h4>
+      <div class="where">src/cmdlineedit.cpp:108–114 → src/prompt.cpp:32</div>
+      <p><code>main</code> calls <code>readcmdline()</code>, which first writes <code>prompt()</code>. The prompt is rebuilt every time: <code>getpwuid(getuid())</code> for the user name, <code>gethostname()</code> for the host, <code>getcwd()</code> for the directory, passed through <code>tpath()</code> to replace the <code>homedir</code> prefix with <code>~</code>.</p>
+<div class="codeblock"><div class="src"><span>src/prompt.cpp</span><span>20–40</span></div>
+<pre class="code">string tpath(const string&amp; p) {
+    if(p.rfind(homedir,0)==0) {                 // p starts with homedir
+        if(p==homedir) return "~";
+        if(homedir.size()&gt;1 &amp;&amp; p.size()&gt;homedir.size() &amp;&amp; p[homedir.size()]=='/')
+            return "~"+p.substr(homedir.size()); // only at a path boundary
+    }
+    return p;
+}
+string prompt() {
+    ...
+    string s="&lt;"+username()+"@"+hostname()+":"+tpath(cwd)+"&gt;";
+    return string("\x1b[34m")+s+string("\x1b[37m"); // blue prompt, then white
+}</pre></div>
+      <p>The boundary check matters: with <code>homedir=/home/you/posix</code>, the path <code>/home/you/posix2</code> is left alone instead of becoming <code>~2</code>.</p>
+    </li>
+
+    <li>
+      <h4>The terminal enters raw mode</h4>
+      <div class="where">src/cmdlineedit.cpp:9–17</div>
+<div class="codeblock"><div class="src"><span>src/cmdlineedit.cpp</span><span>9–17</span></div>
+<pre class="code">static void enable(){
+    tcgetattr(STDIN_FILENO,&amp;o_terminos);     // save the current settings
+    atexit(disable);                          // restore them if the shell exits
+    struct termios org=o_terminos;
+    org.c_lflag &amp;= ~(ECHO|ICANON|IEXTEN);     // no echo, no line buffering, no ^V
+    org.c_iflag &amp;= ~(IXON|ICRNL);             // no ^S/^Q flow control, keep '\r' as '\r'
+    org.c_oflag |= (OPOST);                   // keep output processing ('\n' → "\r\n")
+    tcsetattr(STDIN_FILENO,TCSAFLUSH,&amp;org);
+}</pre></div>
+      <p>Clearing <code>ICANON</code> makes <code>read()</code> return after every single byte, and clearing <code>ECHO</code> means the shell draws every character itself. <code>ISIG</code> is left on, so Ctrl-C and Ctrl-Z still generate signals while you type.</p>
+    </li>
+
+    <li>
+      <h4>Keystrokes are handled one byte at a time</h4>
+      <div class="where">src/cmdlineedit.cpp:117–333</div>
+      <p>The editor keeps a buffer <code>b</code> and a cursor index <code>ind</code>. Each byte goes through one branch:</p>
+      <div class="tbl"><table>
+        <tr><th>Byte</th><th>Action</th></tr>
+        <tr><td>printable</td><td>Insert at <code>ind</code>, echo it, and if the cursor is mid-line reprint the tail and move back with <code>\b</code>.</td></tr>
+        <tr><td><code>127</code> / <code>\b</code></td><td>Delete before the cursor, clear the line with <code>\r\x1b[2K\r</code>, redraw prompt + buffer, step the cursor back.</td></tr>
+        <tr><td><code>\t</code></td><td>Complete the last word: commands if it is the first word, file names otherwise (see <a href="#mod-cmdlineedit">line editor</a>).</td></tr>
+        <tr><td><code>ESC [ A/B</code></td><td>Up/Down: replace the buffer with <code>prevhistory()</code> / <code>nexthistory()</code>.</td></tr>
+        <tr><td><code>ESC [ C/D</code></td><td>Right/Left: move the cursor, or beep (<code>\a</code>) at the edge.</td></tr>
+        <tr><td><code>4</code> (Ctrl-D)</td><td>Restore the terminal, set <code>runn=false</code>, return <code>""</code>.</td></tr>
+        <tr><td><code>\r</code> / <code>\n</code></td><td>Print a newline, restore the terminal with <code>disable()</code>, return the buffer.</td></tr>
+      </table></div>
+      <p>For our line, every character is printable, then Enter returns <code>"ls -l | grep cpp &gt; out.txt ; sleep 5 &amp;"</code>. The terminal is back in normal mode before any command runs.</p>
+    </li>
+
+    <li>
+      <h4>Trim, record in history, save</h4>
+      <div class="where">src/main.cpp:11–23</div>
+<div class="codeblock"><div class="src"><span>src/main.cpp</span><span>11–23</span></div>
+<pre class="code">while(runn){
+    string c =readcmdline();
+    string r=c;                 // raw copy for history
+    if(!runn) break;            // Ctrl-D was pressed
+    trimming(c);
+    if(c.empty()) continue;     // blank line: just prompt again
+    addhistory(r);              // skip if equal to the previous entry
+    savehistory();              // rewrite the whole file (≤ 20 lines)</pre></div>
+      <p>History is saved before the command runs, so even a command that crashes or never finishes is recorded.</p>
+    </li>
+
+    <li>
+      <div class="phase">Parsing</div>
+      <h4>Split on semicolons</h4>
+      <div class="where">src/parse.cpp:59 · split_semicolons()</div>
+      <p>A character scan cuts at each <code>;</code>, trims each piece and drops empty pieces (so <code>;;</code> or a trailing <code>;</code> is harmless). Result:</p>
+<div class="codeblock"><div class="src"><span>result</span><span></span></div>
+<pre class="code">["ls -l | grep cpp &gt; out.txt", "sleep 5 &amp;"]</pre></div>
+      <p><code>main</code> now loops over these two commands in order.</p>
+    </li>
+
+    <li>
+      <h4>Parse the first command into a <code>Pipe</code></h4>
+      <div class="where">src/parse.cpp:112 · parse_pipe() → tokenise() → redirections()</div>
+      <p><code>parse_pipe</code> does four things in order:</p>
+      <ul class="plain">
+        <li>If the trimmed text ends in <code>&amp;</code>, set <code>bgrnd=true</code> and strip it. (Not the case here.)</li>
+        <li>Split on <code>|</code> into stage strings: <code>"ls -l"</code> and <code>"grep cpp &gt; out.txt"</code>.</li>
+        <li><code>tokenise()</code> each stage. Whitespace separates tokens (including Unicode spaces such as U+00A0 and U+3000, detected byte-by-byte in <code>splspace()</code>), and <code>&lt; &gt; | &amp; ;</code> are always tokens of their own, with <code>&gt;&gt;</code> recognised as one token. So <code>grep cpp&gt;out.txt</code> tokenises the same as <code>grep cpp &gt; out.txt</code>.</li>
+        <li><code>redirections()</code> walks the tokens: an operator plus the next token are moved into <code>r.in</code>, <code>r.out_o</code> or <code>r.out_a</code>; everything else stays in <code>arg</code>. Then <code>s_is_build = is_built(arg[0])</code>.</li>
+      </ul>
+<div class="codeblock"><div class="src"><span>src/parse.cpp</span><span>83–110</span></div>
+<pre class="code">static void redirections(cmdseg&amp; s){
+    vector&lt;string&gt;out;
+    for(int i=0;i&lt;n;i++){
+        string t=s.arg[i];
+        if(t=="&lt;"|| t=="&gt;" || t=="&gt;&gt;"){
+            if(i+1&gt;=n){ fprintf(stderr,"Missing file for redirection\n"); break; }
+            string f=s.arg[i+1];
+            if(t=="&lt;")       s.r.in   =f;
+            else if(t=="&gt;")  s.r.out_o=f;
+            else             s.r.out_a=f;
+            i++;                       // skip the file name
+        }
+        else out.push_back(t);         // a real argument
+    }
+    s.arg.swap(out);
+}</pre></div>
+<div class="codeblock"><div class="src"><span>result</span><span></span></div>
+<pre class="code">Pipe{ bgrnd=false, seg=[
+  { arg=["ls","-l"],      r={},              s_is_build=true  },
+  { arg=["grep","cpp"],   r={out_o="out.txt"}, s_is_build=false }
+]}</pre></div>
+    </li>
+
+    <li>
+      <h4>Check for <code>exit</code></h4>
+      <div class="where">src/main.cpp:25–29</div>
+      <p>If the first word of the first stage is <code>exit</code>, <code>main</code> sets <code>runn=false</code> and breaks out of the command loop, so anything after it on the line is skipped. Otherwise it calls <code>run_pipeline(p)</code>.</p>
+    </li>
+
+    <li>
+      <div class="phase">Executing stage 1 (built-in)</div>
+      <h4><code>run_pipeline</code> creates the pipe</h4>
+      <div class="where">src/execution.cpp:106–133</div>
+<div class="codeblock"><div class="src"><span>src/execution.cpp</span><span>106–133</span></div>
+<pre class="code">int run_pipeline(Pipe p){
+    int inpfd=STDIN_FILENO;                 // stage 0 reads the terminal
+    for(size_t i=0;i&lt;n;i++){
+        int pfd[2]={-1,-1};
+        int outfd=STDOUT_FILENO;
+        bool ilast=(i==n-1);
+        if(!ilast){ pipe(pfd); outfd=pfd[1]; }   // not last: write into a new pipe
+
+        lstatus=launch_seg(p.seg[i],inpfd,outfd,ilast,p.bgrnd);
+
+        if(outfd!=STDOUT_FILENO) close(outfd);   // parent drops the write end
+        if(!ilast){
+            if(inpfd!=STDIN_FILENO) close(inpfd); // drop the previous read end
+            inpfd=pfd[0];                         // next stage reads this pipe
+        }
+    }
+    if(inpfd!=STDIN_FILENO) close(inpfd);
+    return lstatus;
+}</pre></div>
+      <p>For <code>i=0</code> it calls <code>pipe(pfd)</code>; say the kernel returns <code>pfd[0]=3</code> (read) and <code>pfd[1]=4</code> (write). <code>launch_seg</code> is called with <code>inpfd=0</code>, <code>outfd=4</code>.</p>
+    </li>
+
+    <li>
+      <h4>The built-in runs inside the shell with stdout swapped</h4>
+      <div class="where">src/buildcommands.cpp:382–445 · run_built()</div>
+      <p><code>launch_seg</code> sees <code>s_is_build</code> and calls <code>run_built</code> directly. No fork happens. <code>run_built</code> saves the shell's real stdout with <code>dup</code>, points fd 1 at the pipe, runs the command, then puts the real stdout back:</p>
+<div class="codeblock"><div class="src"><span>src/buildcommands.cpp</span><span>397–444 (abridged)</span></div>
+<pre class="code">// Output redirection: a file wins over the pipe
+if(!s.r.out_a.empty()||!s.r.out_o.empty()){
+    int fd=openoutputfile(!s.r.out_o.empty()?s.r.out_o:s.r.out_a, s.r.out_o.empty());
+    sout=dup(STDOUT_FILENO);  dup2(fd,STDOUT_FILENO);  close(fd);
+}
+else if(outfd!=STDOUT_FILENO){
+    sout=dup(STDOUT_FILENO);  dup2(outfd,STDOUT_FILENO);   // fd 1 → pipe write end
+}
+if(command=="ls") r=build_ls(s.arg,STDOUT_FILENO);
+...
+if(sout!=-1){ dup2(sout,STDOUT_FILENO); close(sout); }   // restore the terminal</pre></div>
+      <p><code>build_ls</code> parses <code>-l</code>, calls <code>lists(".")</code>, which reads the directory with <code>opendir/readdir</code>, sorts names, <code>lstat</code>s each one, formats permissions with <code>permission_string()</code>, looks up owner/group with <code>getpwuid/getgrgid</code>, computes column widths, and pads each column. Every line is <code>write()</code>n to fd 1, which right now is the pipe. The text sits in the kernel's pipe buffer.</p>
+    </li>
+
+    <li>
+      <h4>Back in <code>run_pipeline</code>: close and hand over</h4>
+      <p>The parent closes <code>outfd=4</code> (the write end). Since no process holds a write end any more, whoever reads fd 3 will get end-of-file after the buffered data. <code>inpfd</code> becomes <code>3</code>.</p>
+    </li>
+
+    <li>
+      <div class="phase">Executing stage 2 (external)</div>
+      <h4><code>fork()</code> and wire the child's file descriptors</h4>
+      <div class="where">src/execution.cpp:2–70 · launch_seg()</div>
+      <p><code>i=1</code> is the last stage, so <code>outfd</code> stays 1. <code>grep</code> is not a built-in, so <code>launch_seg</code> forks. In the child:</p>
+<div class="codeblock"><div class="src"><span>src/execution.cpp</span><span>13–70 (abridged)</span></div>
+<pre class="code">if(pid==0){
+    if(bckgrnd) setpgid(0,0);                        // own process group if '&amp;'
+    if(inpfd!=STDIN_FILENO)  dup2(inpfd,STDIN_FILENO);   // fd 0 ← pipe read end (3)
+    if(outfd!=STDOUT_FILENO) dup2(outfd,STDOUT_FILENO);
+    if(inpfd!=STDIN_FILENO)  close(inpfd);
+    if(outfd!=STDOUT_FILENO) close(outfd);
+    if(!s.r.in.empty())    { fd=openinputfile(s.r.in);  dup2(fd,STDIN_FILENO);  close(fd); }
+    if(!s.r.out_o.empty()) { fd=open(out_o, O_WRONLY|O_CREAT|O_TRUNC,  0666); dup2(fd,1); close(fd); }
+    if(!s.r.out_a.empty()) { fd=open(out_a, O_WRONLY|O_CREAT|O_APPEND, 0666); dup2(fd,1); close(fd); }
+
+    vector&lt;char*&gt; argv;                               // build a NULL-terminated argv
+    for(auto&amp; t : s.arg) argv.push_back(const_cast&lt;char*&gt;(t.c_str()));
+    argv.push_back(nullptr);
+    execvp(argv[0], argv.data());                     // search $PATH, replace the image
+    perror("execvp"); _exit(127);                     // only reached if exec failed
+}</pre></div>
+      <p>The order matters: pipe wiring happens first and file redirection second, so a file always overrides a pipe on the same side. Here fd 0 becomes the pipe and fd 1 becomes <code>out.txt</code> (created or truncated). <code>execvp</code> then replaces the child with <code>/usr/bin/grep</code>, which inherits fds 0 and 1. On failure the child uses <code>_exit</code>, not <code>exit</code>, so it doesn't run the parent's <code>atexit</code> handlers or flush duplicated stdio buffers.</p>
+      <figure>
+        <div class="fig">
+<svg viewBox="0 0 900 230" role="img" aria-label="File descriptor wiring for ls -l | grep cpp > out.txt. The shell process runs ls with fd 1 pointing at the pipe's write end. The pipe holds the output. The grep child reads fd 0 from the pipe and writes fd 1 to out.txt.">
+  <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="ah-hi"/></marker></defs>
+  <rect class="box" x="20" y="50" width="230" height="130" rx="8"/>
+  <text class="t1" x="36" y="78">shell process</text>
+  <text class="t2" x="36" y="102">run_built() → build_ls()</text>
+  <text class="lab" x="36" y="128">fd 1 → pipe write (4)</text>
+  <text class="lab" x="36" y="148">saved stdout in sout</text>
+  <rect class="box-hi" x="335" y="80" width="170" height="70" rx="8"/>
+  <text class="t1" x="420" y="108" text-anchor="middle">pipe</text>
+  <text class="t2" x="420" y="128" text-anchor="middle">kernel buffer</text>
+  <rect class="box" x="590" y="50" width="180" height="130" rx="8"/>
+  <text class="t1" x="606" y="78">child: grep</text>
+  <text class="t2" x="606" y="102">after execvp("grep")</text>
+  <text class="lab" x="606" y="128">fd 0 ← pipe read (3)</text>
+  <text class="lab" x="606" y="148">fd 1 → out.txt</text>
+  <rect class="box" x="810" y="90" width="80" height="50" rx="8"/>
+  <text class="t1" x="850" y="120" text-anchor="middle">out.txt</text>
+  <path class="ln-hi" d="M250 115H331" marker-end="url(#b)"/><text class="lab-hi" x="290" y="107" text-anchor="middle">write()</text>
+  <path class="ln-hi" d="M505 115H586" marker-end="url(#b)"/><text class="lab-hi" x="546" y="107" text-anchor="middle">read()</text>
+  <path class="ln-hi" d="M770 115H806" marker-end="url(#b)"/>
+  <text class="lab" x="135" y="210" text-anchor="middle">step 1: runs to completion</text>
+  <text class="lab" x="680" y="210" text-anchor="middle">step 2: forked only after ls returns</text>
+</svg>
+        </div>
+        <figcaption>Where the bytes go. Because <code>ls</code> is a built-in, it writes from inside the shell process, and all of its output waits in the pipe buffer until <code>grep</code> is forked and starts reading.</figcaption>
+      </figure>
+    </li>
+
+    <li>
+      <h4>The parent waits for the foreground child</h4>
+      <div class="where">src/execution.cpp:79–98</div>
+<div class="codeblock"><div class="src"><span>src/execution.cpp</span><span>79–98</span></div>
+<pre class="code">f_pid=pid;                                   // signal handlers now target grep
+while(true){
+    pid_t r = waitpid(pid,&amp;status,WUNTRACED);   // also return if it is stopped
+    if(r==-1){ if(errno==EINTR) continue; perror("waitpid"); break; }
+    if(WIFEXITED(status)||WIFSIGNALED(status)||WIFSTOPPED(status)) break;
+}
+f_pid=-1;                                    // no foreground child any more</pre></div>
+      <p><code>WUNTRACED</code> makes <code>waitpid</code> return when the child is stopped by Ctrl-Z, not only when it exits, so the shell gets its prompt back. While <code>f_pid</code> is set, Ctrl-C in the terminal is forwarded to <code>grep</code>. <code>grep</code> reads until EOF, writes matching lines to <code>out.txt</code>, exits, and <code>waitpid</code> returns. <code>run_pipeline</code> closes fd 3 and returns.</p>
+    </li>
+
+    <li>
+      <div class="phase">Second command</div>
+      <h4><code>sleep 5 &amp;</code> starts in the background</h4>
+      <p><code>parse_pipe("sleep 5 &amp;")</code> sees the trailing <code>&amp;</code>, sets <code>bgrnd=true</code>, and produces one stage <code>["sleep","5"]</code>. <code>run_pipeline</code> creates no pipe (single stage) and <code>launch_seg</code> forks. The child calls <code>setpgid(0,0)</code> to move into its own process group, so terminal Ctrl-C no longer reaches it, then execs <code>sleep</code>. The parent prints <code>[48213]</code> and returns at once without waiting.</p>
+<div class="codeblock"><div class="src"><span>src/execution.cpp</span><span>73–78</span></div>
+<pre class="code">if(bckgrnd){
+    string m="["+to_string(pid)+"]\n";
+    write(STDOUT_FILENO,m.c_str(),m.size());
+    return 0;                                  // don't wait
+}</pre></div>
+    </li>
+
+    <li>
+      <h4>The prompt returns; later the background child is reaped</h4>
+      <div class="where">src/signal.cpp:4–11</div>
+      <p>The <code>for</code> loop in <code>main</code> is done, so the <code>while(runn)</code> loop calls <code>readcmdline()</code> again and the prompt is drawn. Five seconds later <code>sleep</code> exits, the kernel sends <code>SIGCHLD</code>, and <code>childhandler</code> reaps it so it doesn't stay a zombie:</p>
+<div class="codeblock"><div class="src"><span>src/signal.cpp</span><span>4–11</span></div>
+<pre class="code">void childhandler(int){
+    int status; pid_t pid;
+    while((pid=waitpid(-1,&amp;status,WNOHANG))&gt;0){     // reap every finished child
+        string message ="Background process "+to_string(pid)+" exited\n";
+        //write(STDOUT_FILENO,message.c_str(),message.size());   // disabled
+    }
+}</pre></div>
+      <p>The loop matters because several children can finish while only one <code>SIGCHLD</code> is delivered. <code>WNOHANG</code> keeps the handler from blocking. The "exited" message is built but its <code>write</code> is commented out, so nothing is printed. Because the handler was installed with <code>SA_RESTART</code>, the line editor's blocked <code>read()</code> resumes after the handler instead of failing with <code>EINTR</code>.</p>
+    </li>
+  </ol>
+</section>
+
+<!-- ============ MODULES ============ -->
+<section id="modules">
+  <h2>Module reference</h2>
+  <p>Each file in order of the data flow, with what every function does and the code worth understanding.</p>
+
+  <div class="mod" id="mod-main">
+    <h3>main.cpp</h3>
+    <p class="role">The loop. Covered in full in trace steps 1, 5 and 8. Its only decision of its own is the <code>exit</code> check, which is why <code>exit</code> is not in the built-in table.</p>
+  </div>
+
+  <div class="mod" id="mod-prompt">
+    <h3>prompt.cpp</h3>
+    <p class="role">Defines the four globals and builds the prompt string.</p>
+    <dl class="fns">
+      <dt>username()</dt><dd><code>getpwuid(getuid())-&gt;pw_name</code>, or <code>"user"</code>.</dd>
+      <dt>hostname()</dt><dd><code>gethostname()</code>, or <code>"host"</code>.</dd>
+      <dt>tpath(p)</dt><dd>Replaces a leading <code>homedir</code> with <code>~</code>, only on a path boundary.</dd>
+      <dt>prompt()</dt><dd>Returns <code>\x1b[34m&lt;user@host:path&gt;\x1b[37m</code>. The trailing code sets white rather than resetting (<code>\x1b[0m</code>), so typed text is white on any terminal background.</dd>
+    </dl>
+  </div>
+
+  <div class="mod" id="mod-cmdlineedit">
+    <h3>cmdlineedit.cpp</h3>
+    <p class="role">A small readline replacement: raw mode, editing, history recall, TAB completion.</p>
+    <dl class="fns">
+      <dt>enable() / disable()</dt><dd>Save + switch to raw mode / restore saved settings (trace step 3).</dd>
+      <dt>clearl()</dt><dd>Writes <code>\r\x1b[2K\r</code>: carriage return, erase entire line, carriage return. Every redraw starts with this.</dd>
+      <dt>cmd_match(p)</dt><dd>Built-in names starting with <code>p</code>, then every executable in each <code>$PATH</code> directory (checked with <code>access(X_OK)</code>), deduplicated with a <code>set</code>.</dd>
+      <dt>dir_match(p)</dt><dd>Splits <code>p</code> at the last <code>/</code> into directory and prefix (<code>src/pa</code> → dir <code>src</code>, prefix <code>pa</code>), lists the directory, returns matches with the directory part re-attached.</dd>
+      <dt>common(v)</dt><dd>Longest common prefix of all candidates, by shrinking the first string.</dd>
+      <dt>readcmdline()</dt><dd>The key loop (trace step 4).</dd>
+    </dl>
+    <h4>How TAB decides what to do</h4>
+<div class="codeblock"><div class="src"><span>src/cmdlineedit.cpp</span><span>153–227 (abridged)</span></div>
+<pre class="code">size_t s=b.find_last_of(" \t");  s = (s==npos) ? 0 : s+1;   // start of the last word
+string p=b.substr(s,ind-s);                                // the word typed so far
+match = (s==0) ? cmd_match(p) : dir_match(p);              // first word → commands
+if(match.empty())          write("\a");                    // nothing: beep
+else if(match.size()==1)   b.replace(s,ind-s,match[0]);    // unique: complete it
+else {
+    string lp=common(match);
+    if(lp.size()&gt;p.size()) b.replace(s,ind-s,lp);          // extend to shared prefix
+    else                   print all matches, then redraw prompt + buffer;
+}</pre></div>
+    <p>So with files <code>parse.cpp</code> and <code>pinfo.cpp</code>, typing <code>ls p</code> + TAB lists both (shared prefix is just <code>p</code>); <code>ls pa</code> + TAB completes to <code>parse.cpp</code>.</p>
+  </div>
+
+  <div class="mod" id="mod-history">
+    <h3>history.cpp</h3>
+    <p class="role">An in-memory <code>deque</code> of at most 20 commands, mirrored to <code>$HOME/.shell_history</code>.</p>
+    <dl class="fns">
+      <dt>is_historyfile()</dt><dd>Computes the file path once.</dd>
+      <dt>loadhisory()</dt><dd>Reads the file, keeps the last 20 non-empty lines.</dd>
+      <dt>addhistory(s)</dt><dd>Appends unless empty or equal to the last entry; pops the front past 20; resets the browse index.</dd>
+      <dt>savehistory()</dt><dd>Truncates and rewrites the whole file each time.</dd>
+      <dt>prevhistory / nexthistory</dt><dd>Move the browse index <code>hind</code> for Up / Down.</dd>
+      <dt>printhistory(n) / build_history</dt><dd>The <code>history [n]</code> built-in: default 10, clamped to 1–20. Also prints <code>History file: …</code> to stderr each time.</dd>
+    </dl>
+    <p><code>hind = -1</code> means "not browsing". The first Up sets it to <code>size</code> then decrements, so it lands on the newest entry. Up at index 0 beeps. Down past the newest entry clears the buffer, giving you an empty line again.</p>
+  </div>
+
+  <div class="mod" id="mod-parse">
+    <h3>parse.cpp</h3>
+    <p class="role">Text to structs (trace steps 6–7). There is no quoting or escaping: <code>"</code>, <code>'</code>, <code>\</code> and <code>$</code> are ordinary characters.</p>
+    <dl class="fns">
+      <dt>splspace(s, i)</dt><dd>Returns how many bytes of whitespace start at <code>i</code> (0 if none): ASCII whitespace, or the UTF-8 encodings of U+00A0, U+2000–U+200B, U+202F, U+1680, U+3000. Lets a pasted non-breaking space act as a separator.</dd>
+      <dt>tokenise(str)</dt><dd>Splits into words and single-character operator tokens; <code>&gt;&gt;</code> is one token.</dd>
+      <dt>split_semicolons(str)</dt><dd>Splits on <code>;</code>, trims, drops empties.</dd>
+      <dt>redirections(seg)</dt><dd>Moves <code>&lt; f</code>, <code>&gt; f</code>, <code>&gt;&gt; f</code> out of <code>arg</code> into <code>seg.r</code>.</dd>
+      <dt>parse_pipe(str)</dt><dd>Trailing <code>&amp;</code> → <code>bgrnd</code>; split on <code>|</code>; tokenise + redirections + <code>is_built</code> per stage.</dd>
+    </dl>
+<div class="codeblock"><div class="src"><span>src/parse.cpp</span><span>26–56 (abridged)</span></div>
+<pre class="code">for(int i=0;i&lt;n;i++) {
+    if(size_t k=splspace(str,i)) { flush(); i+=k-1; continue; }   // whitespace ends a word
+    if(c=='&lt;'||c=='&gt;'||c=='|'||c=='&amp;'||c==';'){
+        flush();                                                   // operator ends a word
+        if(c=='&gt;' &amp;&amp; str[i+1]=='&gt;'){ ans.push_back("&gt;&gt;"); i++; }
+        else ans.push_back(string(1,c));
+        continue;
+    }
+    curr.push_back(c);                                            // part of a word
+}</pre></div>
+  </div>
+
+  <div class="mod" id="mod-utils">
+    <h3>utils.cpp</h3>
+    <dl class="fns">
+      <dt>trimming(s)</dt><dd>Strips leading/trailing <code>isspace</code> characters in place.</dd>
+      <dt>ispathdir(p)</dt><dd><code>stat</code> + <code>S_ISDIR</code>; follows symlinks.</dd>
+      <dt>openinputfile(p)</dt><dd><code>open(O_RDONLY)</code>, prints <code>perror</code> on failure.</dd>
+      <dt>openoutputfile(p, a)</dt><dd><code>O_WRONLY|O_CREAT</code> plus <code>O_APPEND</code> or <code>O_TRUNC</code>, mode <code>0644</code>. Used for built-ins only.</dd>
+      <dt>permission_string(m)</dt><dd>Builds <code>drwxr-xr-x</code> from the mode bits: type character (<code>d</code>, <code>l</code>, <code>-</code>) then nine <code>S_I[RWX](USR|GRP|OTH)</code> tests.</dd>
+    </dl>
+  </div>
+
+  <div class="mod" id="mod-execution">
+    <h3>execution.cpp</h3>
+    <p class="role">The executor (trace steps 9–14).</p>
+    <dl class="fns">
+      <dt>run_pipeline(p)</dt><dd>For each stage, makes a pipe unless it is the last, calls <code>launch_seg</code>, then closes the write end and keeps the read end for the next stage.</dd>
+      <dt>launch_seg(s, in, out, last, bg)</dt><dd>Built-in → <code>run_built</code>. Otherwise fork; the child wires fds and execs; the parent prints <code>[pid]</code> (background) or waits with <code>WUNTRACED</code> (foreground).</dd>
+    </dl>
+    <p>Each stage's <code>launch_seg</code> call finishes before the next stage is created, because the parent waits for each foreground child inside it. The consequences are covered under <a href="#limits">behaviours &amp; limits</a>.</p>
+  </div>
+
+  <div class="mod" id="mod-buildcommands">
+    <h3>buildcommands.cpp</h3>
+    <p class="role">The built-in table, the dispatcher, and <code>cd</code>, <code>pwd</code>, <code>echo</code>, <code>ls</code>.</p>
+    <dl class="fns">
+      <dt>is_built(c)</dt><dd>Membership in <code>{cd, pwd, echo, ls, pinfo, history, search}</code>.</dd>
+      <dt>run_built(s, in, out)</dt><dd>Swaps fd 0/1 to the redirect file or pipe, dispatches by name, restores fds (trace step 10).</dd>
+      <dt>build_cd</dt><dd>See below.</dd>
+      <dt>build_pwd</dt><dd><code>getcwd</code> + newline.</dd>
+      <dt>build_echo</dt><dd>Joins <code>arg[1..]</code> with single spaces and adds a newline. Runs of spaces collapse because the tokeniser already split them; quotes are printed as typed.</dd>
+      <dt>build_ls / lists</dt><dd>See below.</dd>
+    </dl>
+    <h4><code>cd</code></h4>
+<div class="codeblock"><div class="src"><span>src/buildcommands.cpp</span><span>34–88 (abridged)</span></div>
+<pre class="code">if(args.size()&gt;2)                    { "Invalid arguments"; return 1; }
+if(args.size()==1 || args[1]=="~")   req=homedir;
+else if(args[1]=="-")                { req=prevdir; print it; }      // error if unset
+else if(args[1]==".")                return 0;                       // nothing to do
+else if(args[1]=="..")               req="..";
+else { req=args[1]; if(req[0]=='~') req=homedir+req.substr(1); }   // ~/x expansion
+
+getcwd(c, ...);                      // remember where we were
+if(chdir(req.c_str())==-1) { perror("cd"); return 1; }
+prevdir=c;                           // only after a successful chdir</pre></div>
+    <p><code>cd</code> has to be a built-in: <code>chdir</code> changes only the calling process's directory, so a forked child doing it would have no effect on the shell.</p>
+    <h4><code>ls</code></h4>
+    <p><code>build_ls</code> accepts <code>-a</code>, <code>-l</code>, <code>-al</code>, <code>-la</code> in any order and any number of paths (default <code>.</code>; <code>~</code> → <code>homedir</code>). With several paths it prints a <code>path:</code> header for each and a blank line between them. A directory goes to <code>lists()</code>; a plain file is printed by itself (long form if <code>-l</code>). In long format, <code>lists()</code> first collects every entry into an <code>Item</code> and tracks the widest link count, user, group and size, then pads with <code>pad_left</code> (numbers, right-aligned) or <code>pad_right</code> (names, left-aligned), the same layout as GNU <code>ls -l</code>. Symlinks are <code>lstat</code>ed (so the link itself is described) and get <code>-&gt; target</code> from <code>readlink</code>. Dates use <code>strftime("%b %e %H:%M")</code>. No <code>total</code> line is printed.</p>
+  </div>
+
+  <div class="mod" id="mod-pinfo">
+    <h3>pinfo.cpp</h3>
+    <p class="role"><code>pinfo [pid]</code>, default the shell's own pid. Reads Linux's <code>/proc</code> filesystem.</p>
+<div class="codeblock"><div class="src"><span>src/pinfo.cpp</span><span>15–33</span></div>
+<pre class="code">getline(in,c);                       // "1234 (my prog) S 1 ..."
+size_t start=c.find('(');
+size_t end=c.rfind(')');             // rfind: the name itself may contain ')'
+string one=c.substr(0,start-1);      // pid
+string sec=c.substr(start+1,end-start-1); // comm (process name)
+string rest=c.substr(end+2);         // remaining space-separated fields
+...
+char ps=s[2][0];                     // field 3: state R / S / D / Z / T</pre></div>
+    <p>It then reads the first number of <code>/proc/&lt;pid&gt;/statm</code> (total program size, counted in pages, not bytes) and resolves <code>/proc/&lt;pid&gt;/exe</code> with <code>readlink</code>, shortening it with <code>~</code>. A <code>+</code> is appended to the state when <code>pid == f_pid</code>.</p>
+  </div>
+
+  <div class="mod" id="mod-search">
+    <h3>search.cpp</h3>
+    <p class="role"><code>search &lt;name&gt;</code> prints <code>True</code> if any file or directory under the current directory has exactly that name.</p>
+<div class="codeblock"><div class="src"><span>src/search.cpp</span><span>3–29</span></div>
+<pre class="code">static bool helpsearch(const string&amp; bdir, const string&amp; req){
+    DIR* d=opendir(bdir.c_str());
+    if(!d) return false;                           // unreadable dir: skip it
+    while((ent=readdir(d))){
+        string n=ent-&gt;d_name;
+        if(n=="."||n=="..") continue;              // don't loop forever
+        if(n==req){ closedir(d); return true; }    // found: stop immediately
+        string nxt=bdir+"/"+n;
+        if(lstat(nxt.c_str(),&amp;st)==0 &amp;&amp; S_ISDIR(st.st_mode))   // lstat: don't follow symlinks
+            if(helpsearch(nxt,req)){ closedir(d); return true; }
+    }
+    closedir(d);
+    return false;
+}</pre></div>
+    <p>A depth-first search that stops at the first match and closes every directory handle on the way back up. Using <code>lstat</code> prevents infinite loops through symlinked directories.</p>
+  </div>
+
+  <div class="mod" id="mod-signal">
+    <h3>signal.cpp</h3>
+    <dl class="fns">
+      <dt>singalhandle()</dt><dd>Installs the three handlers at startup.</dd>
+      <dt>inthandler</dt><dd>If <code>f_pid&gt;0</code>, <code>kill(f_pid, SIGINT)</code> and clear the line.</dd>
+      <dt>stphandler</dt><dd>Same with <code>SIGTSTP</code>.</dd>
+      <dt>childhandler</dt><dd>Reaps all finished children with <code>WNOHANG</code> (trace step 15).</dd>
+    </dl>
+    <p>The handlers only use <code>kill</code> and <code>write</code>, which are async-signal-safe. (<code>childhandler</code> builds a <code>std::string</code>, which strictly is not, but its output is disabled.)</p>
+  </div>
+</section>
+
+<!-- ============ SIGNALS ============ -->
+<section id="signals">
+  <h2>Signals &amp; jobs</h2>
+  <p>A foreground child is not moved to its own process group, so it shares one with the shell. When you press Ctrl-C, the terminal driver sends <code>SIGINT</code> to that whole group: the child gets it directly (after <code>execvp</code>, its handlers are reset to default, so it dies), and the shell's <code>inthandler</code> also forwards a second <code>SIGINT</code> to <code>f_pid</code>. Background children called <code>setpgid(0,0)</code>, so they are outside that group and are not touched.</p>
+  <div class="tbl"><table>
+    <tr><th>Situation</th><th>What happens</th></tr>
+    <tr><td>Ctrl-C at the prompt</td><td><code>f_pid == -1</code>, handler does nothing. The interrupted <code>read()</code> restarts and your typed text stays.</td></tr>
+    <tr><td>Ctrl-C while a command runs</td><td>Child is killed, <code>waitpid</code> returns with <code>WIFSIGNALED</code>, prompt returns.</td></tr>
+    <tr><td>Ctrl-Z while a command runs</td><td>Child stops, <code>waitpid(WUNTRACED)</code> returns with <code>WIFSTOPPED</code>, prompt returns. The child stays stopped; there is no <code>fg</code>/<code>bg</code>/<code>jobs</code>, so resume it with <code>kill -CONT &lt;pid&gt;</code>.</td></tr>
+    <tr><td>Ctrl-Z at the prompt</td><td>Caught, ignored. The shell itself is never suspended.</td></tr>
+    <tr><td>Ctrl-D while typing</td><td>Not a signal: byte 4 read in raw mode. Exits the shell, even if the line isn't empty.</td></tr>
+    <tr><td>Background child exits</td><td><code>SIGCHLD</code> → reaped silently.</td></tr>
+  </table></div>
+</section>
+
+<!-- ============ LIMITS ============ -->
+<section id="limits">
+  <h2>Behaviours &amp; limits</h2>
+  <p>Things the code does that differ from bash or from the README, found by reading the source. Useful to know before a demo or viva.</p>
+
+  <h3>Pipeline stages run one after another</h3>
+  <p>In bash all stages of a pipeline run at the same time. Here, <code>launch_seg</code> waits for each foreground stage to exit before <code>run_pipeline</code> starts the next one. Output of stage 1 must fit in the pipe buffer (64 KiB on Linux) because nothing reads it until stage 2 starts. If it doesn't fit, stage 1 blocks on <code>write</code> forever and the shell hangs until Ctrl-C.</p>
+  <figure>
+    <div class="fig">
+<svg viewBox="0 0 760 220" role="img" aria-label="Timeline comparison. In this shell, stage 2 starts only after stage 1 exits. In bash, both stages start together and run concurrently.">
+  <text class="t1" x="20" y="24">this shell</text>
+  <text class="lab" x="160" y="57" text-anchor="end">cat big.log</text>
+  <rect class="bar-warn" x="170" y="44" width="300" height="20" rx="4"/>
+  <text class="lab" x="160" y="89" text-anchor="end">wc -l</text>
+  <rect class="bar-warn" x="470" y="76" width="140" height="20" rx="4"/>
+  <line class="ln dash" x1="470" y1="36" x2="470" y2="104"/>
+  <text class="lab" x="478" y="40">waitpid returns → fork stage 2</text>
+  <text class="t1" x="20" y="134">bash</text>
+  <text class="lab" x="160" y="167" text-anchor="end">cat big.log</text>
+  <rect class="bar-ok" x="170" y="154" width="300" height="20" rx="4"/>
+  <text class="lab" x="160" y="199" text-anchor="end">wc -l</text>
+  <rect class="bar-ok" x="176" y="186" width="304" height="20" rx="4"/>
+  <line class="ln" x1="170" y1="214" x2="740" y2="214"/>
+  <text class="lab" x="740" y="208" text-anchor="end">time →</text>
+</svg>
+    </div>
+    <figcaption>If <code>cat big.log</code> produces more than one pipe buffer of output, the top row never reaches the dashed line. <code>yes | head</code> hangs for the same reason: <code>yes</code> never exits.</figcaption>
+  </figure>
+
+  <h3>Other behaviours</h3>
+  <div class="tbl"><table>
+    <tr><th>Behaviour</th><th>Where</th><th>Effect</th></tr>
+    <tr><td>Built-ins in a pipeline run inside the shell</td><td>launch_seg → run_built</td><td><code>cd /tmp | cat</code> really changes the shell's directory. A built-in writing more than 64 KiB into a pipe (a large <code>ls -l</code>) blocks the shell itself.</td></tr>
+    <tr><td><code>&amp;</code> is ignored for built-ins</td><td>launch_seg</td><td><code>search x &amp;</code> runs in the foreground; no <code>[pid]</code> is printed.</td></tr>
+    <tr><td><code>&amp;</code> only works at the end</td><td>parse_pipe</td><td>In <code>sleep 5 &amp; echo hi</code> the <code>&amp;</code> becomes an argument to <code>sleep</code>.</td></tr>
+    <tr><td>No quoting, escaping or <code>$VAR</code> expansion</td><td>tokenise</td><td><code>echo "a  b"</code> prints <code>"a b"</code> with the quotes.</td></tr>
+    <tr><td><code>~</code> is the launch directory</td><td>main</td><td>The prompt shows <code>~</code> where you started; the history file still lives in <code>$HOME</code>.</td></tr>
+    <tr><td><code>pinfo</code> needs Linux</td><td>pinfo.cpp</td><td>macOS has no <code>/proc</code>, so it prints <code>pinfo h: No such file or directory</code>.</td></tr>
+    <tr><td><code>pinfo</code>'s <code>+</code> never appears</td><td>pinfo.cpp</td><td><code>pinfo</code> runs inside the shell, when <code>f_pid</code> is always <code>-1</code>.</td></tr>
+    <tr><td>Memory is in pages</td><td>pinfo.cpp</td><td>Multiply by the page size (usually 4096) for bytes.</td></tr>
+    <tr><td>Background exit message is off</td><td>signal.cpp:8</td><td>The README says it prints; the <code>write</code> is commented out.</td></tr>
+    <tr><td>Different file modes</td><td>utils.cpp vs execution.cpp</td><td>Built-ins create redirect files with <code>0644</code>, external commands with <code>0666</code> (minus umask).</td></tr>
+    <tr><td>Both <code>&gt;</code> and <code>&gt;&gt;</code> given</td><td>run_built / launch_seg</td><td>Built-ins use the <code>&gt;</code> file; external commands end up writing to the <code>&gt;&gt;</code> file, because it is applied last.</td></tr>
+    <tr><td>Interactive terminals only</td><td>readcmdline</td><td><code>./shell &lt; script.txt</code> loops forever at end of input: <code>read()</code> returns 0, the line is empty, <code>runn</code> stays true.</td></tr>
+    <tr><td>Completion list writes a NUL byte</td><td>cmdlineedit.cpp:211</td><td><code>write(STDOUT_FILENO," ",2)</code> writes the space and the string terminator.</td></tr>
+    <tr><td><code>atexit(disable)</code> registered on every prompt</td><td>cmdlineedit.cpp:11</td><td>The list of exit handlers grows by one per command line.</td></tr>
+    <tr><td>Extra escape sequences</td><td>cmdlineedit.cpp:239</td><td>Only 2 bytes after <code>ESC</code> are read, so Delete (<code>ESC [ 3 ~</code>) inserts a stray <code>~</code>.</td></tr>
+  </table></div>
+</section>
+
+<!-- ============ BUILD ============ -->
+<section id="build">
+  <h2>Build &amp; run</h2>
+<div class="codeblock"><div class="src"><span>makefile</span><span></span></div>
+<pre class="code">CXX := g++-15
+CXXFLAGS := -std=gnu++17 -O2 -w
+SRC := $(wildcard src/*.cpp)
+OBJ := $(SRC:.cpp=.o)
+
+$(BIN): $(OBJ)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+src/%.o: src/%.cpp include/shell.hpp      # every object depends on the header
+	$(CXX) $(CXXFLAGS) $(INCLUDES) -c -o $@ $&lt;</pre></div>
+  <ul class="plain">
+    <li><code>make</code> compiles each <code>src/*.cpp</code> into a <code>.o</code> and links them into <code>./shell</code>. Editing the header rebuilds everything.</li>
+    <li>The compiler is set to <code>g++-15</code> (Homebrew GCC on macOS) because the header includes <code>&lt;bits/stdc++.h&gt;</code>, which exists in GCC's library but not in Apple Clang's. On Linux, <code>make CXX=g++</code> works.</li>
+    <li><code>-w</code> turns off all warnings (the README says warnings are enabled; they are not).</li>
+    <li><code>make clean</code> removes the objects and the binary. Run with <code>./shell</code>; leave with <code>exit</code> or Ctrl-D.</li>
+  </ul>
+</section>
+</main>
+</div>
+
+<script>
+/* ---------- tiny C++ highlighter ---------- */
+(function(){
+  const KW=/^(if|else|while|for|return|static|struct|const|bool|int|size_t|ssize_t|pid_t|string|vector|char|void|true|false|auto|break|continue|nullptr|inline|unsigned)$/;
+  const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const re=/(\/\/[^\n]*|#[^\n]*$)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])')|([A-Za-z_]\w*)(\s*\()?/gm;
+  document.querySelectorAll("pre.code").forEach(pre=>{
+    if(pre.closest(".codeblock")?.querySelector(".src span")?.textContent.startsWith("makefile")) return;
+    const src=pre.textContent; let out="",last=0,m;
+    re.lastIndex=0;
+    while((m=re.exec(src))){
+      out+=esc(src.slice(last,m.index));
+      if(m[1]) out+='<span class="hc">'+esc(m[1])+'</span>';
+      else if(m[2]) out+='<span class="hs">'+esc(m[2])+'</span>';
+      else if(KW.test(m[3])) out+='<span class="hk">'+m[3]+'</span>'+(m[4]||"");
+      else if(m[4]) out+='<span class="hf">'+m[3]+'</span>'+m[4];
+      else out+=m[3];
+      last=re.lastIndex;
+    }
+    out+=esc(src.slice(last));
+    pre.innerHTML=out;
+  });
+})();
+
+/* ---------- parse.cpp port ---------- */
+(function(){
+  const BUILT=new Set(["cd","pwd","echo","ls","pinfo","history","search"]);
+  const WS=/[ \t\n\r\v\f  -​  　]/;
+  const trim=s=>s.replace(/^[ \t\n\r\v\f]+|[ \t\n\r\v\f]+$/g,"");
+  function tokenise(str){
+    const ans=[];let cur="";const flush=()=>{if(cur){ans.push(cur);cur="";}};
+    for(let i=0;i<str.length;i++){
+      const c=str[i];
+      if(WS.test(c)){flush();continue;}
+      if("<>|&;".includes(c)){flush();
+        if(c===">"&&str[i+1]===">"){ans.push(">>");i++;} else ans.push(c);
+        continue;}
+      cur+=c;
+    }
+    flush();return ans;
+  }
+  function splitOn(str,ch){return str.split(ch).map(trim).filter(Boolean);}
+  function redirections(seg,warn){
+    const out=[];const a=seg.arg;
+    for(let i=0;i<a.length;i++){
+      const t=a[i];
+      if(t==="<"||t===">"||t===">>"){
+        if(i+1>=a.length){warn.push("Missing file for redirection");break;}
+        const f=a[i+1];
+        if(t==="<")seg.r.in=f; else if(t===">")seg.r.out_o=f; else seg.r.out_a=f;
+        i++;
+      } else out.push(t);
+    }
+    seg.arg=out;
+  }
+  function parsePipe(str){
+    const p={seg:[],bgrnd:false};let s=trim(str);
+    if(s.endsWith("&")){p.bgrnd=true;s=trim(s.slice(0,-1));}
+    for(const part of splitOn(s,"|")){
+      const seg={arg:tokenise(part),r:{in:"",out_o:"",out_a:""},s_is_build:false,warn:[]};
+      redirections(seg,seg.warn);
+      seg.s_is_build=seg.arg.length>0&&BUILT.has(seg.arg[0]);
+      p.seg.push(seg);
+    }
+    return p;
+  }
+  const q=s=>JSON.stringify(s);
+  const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  function structText(p){
+    let t="Pipe{ bgrnd="+p.bgrnd+", seg=[\n";
+    p.seg.forEach(s=>{
+      const r=[];if(s.r.in)r.push("in="+q(s.r.in));if(s.r.out_o)r.push("out_o="+q(s.r.out_o));if(s.r.out_a)r.push("out_a="+q(s.r.out_a));
+      t+="  { arg=["+s.arg.map(q).join(",")+"],\n    r={"+r.join(", ")+"}, s_is_build="+s.s_is_build+" }\n";
+    });
+    return t+"]}";
+  }
+  function plan(p){
+    const items=[];const n=p.seg.length;
+    if(n>1) items.push(`run_pipeline makes ${n-1} pipe${n>2?"s":""} with pipe().`);
+    p.seg.forEach((s,i)=>{
+      const last=i===n-1;const name=s.arg[0]||"(empty)";
+      let stdin=i>0?"pipe from stage "+i:"terminal";
+      let stdout=last?"terminal":"pipe to stage "+(i+2);
+      if(s.s_is_build){
+        if(s.r.in) stdin="file "+s.r.in+" (built-ins never read it)";
+        if(s.r.out_o||s.r.out_a) stdout=(s.r.out_o?"file "+s.r.out_o+" (truncate, 0644)":"file "+s.r.out_a+" (append, 0644)");
+        let t=`<b>Stage ${i+1}</b> <code>${esc(name)}</code>: built-in, runs inside the shell via run_built(). stdout → ${esc(stdout)}.`;
+        if(p.bgrnd) t+=" The <code>&amp;</code> is ignored: it runs in the foreground.";
+        items.push(t);
+      } else {
+        if(s.r.in) stdin="file "+s.r.in;
+        if(s.r.out_a) stdout="file "+s.r.out_a+" (append, 0666)";
+        else if(s.r.out_o) stdout="file "+s.r.out_o+" (truncate, 0666)";
+        let t=`<b>Stage ${i+1}</b> <code>${esc(name)}</code>: fork() → execvp(${esc(q(name))}). stdin ← ${esc(stdin)}, stdout → ${esc(stdout)}.`;
+        if(!s.arg.length) t=`<b>Stage ${i+1}</b>: no program name left after redirections, so the child's execvp fails.`;
+        if(p.bgrnd) t+=" Child calls setpgid(0,0); shell prints [pid] and moves on.";
+        else t+= last?" Shell waits with waitpid(WUNTRACED).":" Shell waits for it to exit before starting the next stage.";
+        items.push(t);
+      }
+      s.warn.forEach(w=>items.push(`<span style="color:var(--warn)">stderr: ${esc(w)}</span>`));
+    });
+    return items;
+  }
+  const input=document.getElementById("cmdin"),out=document.getElementById("out");
+  function render(){
+    const line=input.value;const c=trim(line);
+    if(!c){out.innerHTML='<div class="msg">Empty line: main() skips it and prints the prompt again. Nothing is added to history.</div>';return;}
+    const cmds=splitOn(c,";");let html="";
+    for(let k=0;k<cmds.length;k++){
+      const p=parsePipe(cmds[k]);
+      if(p.seg.length&&p.seg[0].arg[0]==="exit"){
+        html+=`<div class="job"><div class="hd"><span>command ${k+1}</span><code>${esc(cmds[k])}</code><span class="pill w">exit</span></div><div class="bd"><div style="grid-column:1/-1"><ul><li>main() sets runn=false and breaks.${k<cmds.length-1?" The remaining "+(cmds.length-k-1)+" command(s) never run.":""} The shell exits.</li></ul></div></div></div>`;
+        break;
+      }
+      const pills=[];
+      pills.push(`<span class="pill">${p.seg.length} stage${p.seg.length===1?"":"s"}</span>`);
+      if(p.bgrnd)pills.push('<span class="pill b">background</span>');
+      if(p.seg.some(s=>s.s_is_build))pills.push('<span class="pill g">built-in</span>');
+      html+=`<div class="job"><div class="hd"><span>command ${k+1}</span><code>${esc(cmds[k])}</code>${pills.join("")}</div>
+        <div class="bd"><div><div class="sub">parse_pipe() result</div><pre>${esc(structText(p))}</pre></div>
+        <div><div class="sub">How execution.cpp runs it</div><ul>${plan(p).map(x=>"<li>"+x+"</li>").join("")}</ul></div></div></div>`;
+    }
+    out.innerHTML=html||'<div class="msg">Only separators: nothing to run.</div>';
+  }
+  const presets=["ls -l | grep cpp > out.txt ; sleep 5 &","cat < in.txt | wc -l >> log.txt","cd src ; pwd ; ls -a","echo \"hello   world\"","sort<in.txt>out.txt","exit ; echo never","cd /tmp | cat","ls > a.txt >> b.txt | wc"];
+  const pc=document.getElementById("presets");
+  presets.forEach(t=>{const b=document.createElement("button");b.type="button";b.textContent=t;b.addEventListener("click",()=>{input.value=t;render();input.focus();});pc.appendChild(b);});
+  input.addEventListener("input",render);
+  render();
+})();
+</script>
+
+</body>
+</html>

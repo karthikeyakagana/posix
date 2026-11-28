@@ -1,0 +1,1370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html{color-scheme:light dark}body{margin:0}</style>
+<title>POSIX Shell Viva Companion</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+  :root{
+    --ground:#F3F5F8;
+    --surface:#FFFFFF;
+    --surface-2:#E8ECF1;
+    --ink:#131A21;
+    --ink-2:#4A5764;
+    --ink-3:#78848F;
+    --rule:#D2D9E1;
+    --rule-soft:#E3E8EE;
+    --accent:#0F6C8B;
+    --accent-ink:#0B5470;
+    --accent-soft:#DBECF3;
+    --warn:#8E5405;
+    --warn-soft:#FAEEDA;
+    --bug:#A02523;
+    --bug-soft:#FAE6E4;
+    --ok:#1F6B4C;
+    --ok-soft:#DEF0E7;
+    --shadow:0 1px 2px rgba(19,26,33,.06), 0 8px 24px -16px rgba(19,26,33,.28);
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --ground:#0F141A;
+      --surface:#161D25;
+      --surface-2:#1D262F;
+      --ink:#E3E9EF;
+      --ink-2:#A3AFBA;
+      --ink-3:#74818D;
+      --rule:#2A3540;
+      --rule-soft:#212B35;
+      --accent:#54B9D8;
+      --accent-ink:#7FCEE6;
+      --accent-soft:#14313D;
+      --warn:#D7A552;
+      --warn-soft:#31270F;
+      --bug:#E88880;
+      --bug-soft:#381D1B;
+      --ok:#6FC49B;
+      --ok-soft:#122E23;
+      --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -16px rgba(0,0,0,.8);
+    }
+  }
+  :root[data-theme="dark"]{
+    --ground:#0F141A;
+    --surface:#161D25;
+    --surface-2:#1D262F;
+    --ink:#E3E9EF;
+    --ink-2:#A3AFBA;
+    --ink-3:#74818D;
+    --rule:#2A3540;
+    --rule-soft:#212B35;
+    --accent:#54B9D8;
+    --accent-ink:#7FCEE6;
+    --accent-soft:#14313D;
+    --warn:#D7A552;
+    --warn-soft:#31270F;
+    --bug:#E88880;
+    --bug-soft:#381D1B;
+    --ok:#6FC49B;
+    --ok-soft:#122E23;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -16px rgba(0,0,0,.8);
+  }
+
+  *{box-sizing:border-box;}
+  body{
+    background:var(--ground);
+    color:var(--ink);
+    font-family:"IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size:15.5px;
+    line-height:1.62;
+    -webkit-font-smoothing:antialiased;
+  }
+  code, kbd, pre, .mono{font-family:"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;}
+
+  /* ---------- shell layout ---------- */
+  .wrap{
+    max-width:1220px;
+    margin:0 auto;
+    padding:0 24px 96px;
+    display:grid;
+    grid-template-columns:238px minmax(0,1fr);
+    gap:52px;
+    align-items:start;
+  }
+  @media (max-width:900px){
+    .wrap{grid-template-columns:minmax(0,1fr); gap:0;}
+  }
+
+  /* ---------- masthead ---------- */
+  .masthead{
+    grid-column:1 / -1;
+    border-bottom:1px solid var(--rule);
+    padding:56px 0 30px;
+    margin-bottom:40px;
+  }
+  .eyebrow{
+    font-family:"IBM Plex Mono", monospace;
+    font-size:11.5px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--accent);
+    font-weight:600;
+    margin:0 0 14px;
+  }
+  .masthead h1{
+    font-family:"Archivo", sans-serif;
+    font-weight:700;
+    font-size:clamp(34px,5.4vw,52px);
+    line-height:1.03;
+    letter-spacing:-.026em;
+    margin:0 0 16px;
+    text-wrap:balance;
+    max-width:19ch;
+  }
+  .standfirst{
+    margin:0;
+    max-width:62ch;
+    color:var(--ink-2);
+    font-size:17px;
+    line-height:1.6;
+  }
+  .metastrip{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px 10px;
+    margin-top:24px;
+  }
+  .chip{
+    font-family:"IBM Plex Mono", monospace;
+    font-size:11.5px;
+    padding:4px 9px;
+    border:1px solid var(--rule);
+    border-radius:3px;
+    background:var(--surface);
+    color:var(--ink-2);
+    white-space:nowrap;
+  }
+
+  /* ---------- sidebar ---------- */
+  nav.toc{
+    position:sticky;
+    top:24px;
+    max-height:calc(100vh - 48px);
+    overflow-y:auto;
+    padding-right:8px;
+    font-size:13.5px;
+  }
+  @media (max-width:900px){
+    nav.toc{
+      position:static;
+      max-height:none;
+      margin-bottom:44px;
+      padding:20px 22px;
+      background:var(--surface);
+      border:1px solid var(--rule);
+      border-radius:6px;
+    }
+  }
+  nav.toc h2{
+    font-family:"IBM Plex Mono", monospace;
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--ink-3);
+    font-weight:600;
+    margin:0 0 12px;
+  }
+  nav.toc ol{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:1px; counter-reset:toc;}
+  nav.toc a{
+    display:grid;
+    grid-template-columns:22px 1fr;
+    gap:6px;
+    text-decoration:none;
+    color:var(--ink-2);
+    padding:4px 8px 4px 4px;
+    border-radius:4px;
+    line-height:1.35;
+  }
+  nav.toc a:hover{background:var(--surface-2); color:var(--ink);}
+  nav.toc a:focus-visible{outline:2px solid var(--accent); outline-offset:1px;}
+  nav.toc li{counter-increment:toc;}
+  nav.toc a::before{
+    content:counter(toc,decimal-leading-zero);
+    font-family:"IBM Plex Mono", monospace;
+    font-size:10.5px;
+    color:var(--ink-3);
+    padding-top:3px;
+  }
+
+  /* ---------- sections ---------- */
+  main{min-width:0;}
+  section{margin-bottom:64px; scroll-margin-top:20px;}
+  section > h2{
+    font-family:"Archivo", sans-serif;
+    font-weight:700;
+    font-size:27px;
+    letter-spacing:-.02em;
+    line-height:1.15;
+    margin:0 0 6px;
+    text-wrap:balance;
+  }
+  .sectnum{
+    font-family:"IBM Plex Mono", monospace;
+    font-size:11.5px;
+    letter-spacing:.12em;
+    color:var(--accent);
+    font-weight:600;
+    display:block;
+    margin-bottom:8px;
+  }
+  .lede{color:var(--ink-2); margin:0 0 26px; max-width:66ch;}
+  h3{
+    font-family:"Archivo", sans-serif;
+    font-weight:600;
+    font-size:18px;
+    letter-spacing:-.012em;
+    margin:34px 0 10px;
+    text-wrap:balance;
+  }
+  h4{
+    font-family:"IBM Plex Mono", monospace;
+    font-weight:600;
+    font-size:13px;
+    letter-spacing:.02em;
+    margin:22px 0 8px;
+    color:var(--ink);
+  }
+  p{margin:0 0 14px; max-width:70ch;}
+  main ul, main ol{margin:0 0 16px; padding-left:20px; max-width:70ch;}
+  main li{margin-bottom:6px;}
+  strong{font-weight:600;}
+  a{color:var(--accent-ink);}
+
+  code{
+    font-size:.885em;
+    background:var(--surface-2);
+    padding:1.5px 5px;
+    border-radius:3px;
+    color:var(--ink);
+    word-break:break-word;
+  }
+  pre{
+    background:var(--surface);
+    border:1px solid var(--rule);
+    border-radius:5px;
+    padding:14px 16px;
+    overflow-x:auto;
+    font-size:12.8px;
+    line-height:1.6;
+    margin:0 0 18px;
+    box-shadow:var(--shadow);
+  }
+  pre code{background:none; padding:0; font-size:inherit;}
+  .cm{color:var(--ink-3);}
+  .kw{color:var(--accent-ink); font-weight:600;}
+
+  /* ---------- file cards ---------- */
+  .filecard{
+    background:var(--surface);
+    border:1px solid var(--rule);
+    border-radius:6px;
+    padding:20px 22px;
+    margin-bottom:18px;
+    box-shadow:var(--shadow);
+  }
+  .filecard > h3{
+    margin:0 0 4px;
+    font-family:"IBM Plex Mono", monospace;
+    font-size:15px;
+    font-weight:600;
+    letter-spacing:-.005em;
+  }
+  .filecard .role{
+    color:var(--ink-2);
+    font-size:14px;
+    margin:0 0 14px;
+  }
+  .filecard p:last-child, .filecard ul:last-child{margin-bottom:0;}
+  dl.fn{margin:0 0 4px; display:flex; flex-direction:column; gap:11px;}
+  dl.fn > div{display:grid; grid-template-columns:minmax(0,auto) minmax(0,1fr); gap:4px 14px;}
+  @media (max-width:620px){ dl.fn > div{grid-template-columns:minmax(0,1fr);} }
+  dl.fn dt{
+    font-family:"IBM Plex Mono", monospace;
+    font-size:12.6px;
+    font-weight:500;
+    color:var(--accent-ink);
+    white-space:nowrap;
+  }
+  dl.fn dd{margin:0; font-size:14.2px; color:var(--ink-2); line-height:1.5;}
+  .syscalls{
+    margin-top:14px;
+    padding-top:12px;
+    border-top:1px solid var(--rule-soft);
+    display:flex;
+    flex-wrap:wrap;
+    gap:5px 6px;
+    align-items:baseline;
+  }
+  .syscalls .lbl{
+    font-family:"IBM Plex Mono", monospace;
+    font-size:10.5px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:var(--ink-3);
+    margin-right:4px;
+  }
+  .sc{
+    font-family:"IBM Plex Mono", monospace;
+    font-size:11.5px;
+    background:var(--accent-soft);
+    color:var(--accent-ink);
+    padding:2px 7px;
+    border-radius:3px;
+    white-space:nowrap;
+  }
+
+  /* ---------- callouts ---------- */
+  .note{
+    border-left:3px solid var(--accent);
+    background:var(--accent-soft);
+    padding:13px 16px;
+    border-radius:0 5px 5px 0;
+    margin:0 0 18px;
+    font-size:14.4px;
+  }
+  .note.warn{border-left-color:var(--warn); background:var(--warn-soft);}
+  .note.bug{border-left-color:var(--bug); background:var(--bug-soft);}
+  .note p{margin-bottom:8px; max-width:none;}
+  .note p:last-child{margin-bottom:0;}
+  .note .tag{
+    display:block;
+    font-family:"IBM Plex Mono", monospace;
+    font-size:10.5px;
+    letter-spacing:.13em;
+    text-transform:uppercase;
+    font-weight:600;
+    margin-bottom:6px;
+    color:var(--accent-ink);
+  }
+  .note.warn .tag{color:var(--warn);}
+  .note.bug .tag{color:var(--bug);}
+
+  /* ---------- tables ---------- */
+  .tablewrap{overflow-x:auto; margin:0 0 20px; border:1px solid var(--rule); border-radius:6px; background:var(--surface); box-shadow:var(--shadow);}
+  table{border-collapse:collapse; width:100%; font-size:13.4px;}
+  th, td{padding:9px 13px; text-align:left; border-bottom:1px solid var(--rule-soft); vertical-align:top;}
+  thead th{
+    font-family:"IBM Plex Mono", monospace;
+    font-size:10.5px;
+    letter-spacing:.11em;
+    text-transform:uppercase;
+    color:var(--ink-3);
+    font-weight:600;
+    background:var(--surface-2);
+    border-bottom:1px solid var(--rule);
+    white-space:nowrap;
+  }
+  tbody tr:last-child td{border-bottom:none;}
+  td.mono, th.mono{font-family:"IBM Plex Mono", monospace; font-size:12.5px; white-space:nowrap;}
+  td .fnname{color:var(--accent-ink); font-weight:500;}
+  .num{font-variant-numeric:tabular-nums;}
+
+  /* ---------- fd diagram ---------- */
+  .fdstage{
+    background:var(--surface);
+    border:1px solid var(--rule);
+    border-radius:6px;
+    padding:22px;
+    margin:0 0 20px;
+    overflow-x:auto;
+    box-shadow:var(--shadow);
+  }
+  .fdrow{display:flex; align-items:stretch; gap:0; min-width:540px;}
+  .proc{
+    flex:1 1 0;
+    background:var(--surface-2);
+    border:1px solid var(--rule);
+    border-radius:5px;
+    padding:12px 14px;
+  }
+  .proc .pname{
+    font-family:"IBM Plex Mono", monospace;
+    font-size:13px;
+    font-weight:600;
+    margin-bottom:9px;
+    color:var(--ink);
+  }
+  .fd{
+    font-family:"IBM Plex Mono", monospace;
+    font-size:11.4px;
+    color:var(--ink-2);
+    display:flex;
+    gap:7px;
+    margin-bottom:3px;
+    line-height:1.45;
+  }
+  .fd b{color:var(--accent-ink); font-weight:600; min-width:16px;}
+  .link{
+    flex:0 0 74px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:4px;
+    padding:0 4px;
+  }
+  .link .arrow{
+    width:100%;
+    height:1px;
+    background:var(--accent);
+    position:relative;
+  }
+  .link .arrow::after{
+    content:"";
+    position:absolute;
+    right:-1px; top:-3.5px;
+    border-left:7px solid var(--accent);
+    border-top:4px solid transparent;
+    border-bottom:4px solid transparent;
+  }
+  .link .lab{
+    font-family:"IBM Plex Mono", monospace;
+    font-size:10px;
+    color:var(--ink-3);
+    text-align:center;
+    line-height:1.3;
+  }
+
+  /* ---------- Q&A ---------- */
+  .qa{
+    border-top:1px solid var(--rule);
+    padding:16px 0 0;
+    margin-bottom:16px;
+  }
+  .qa .q{
+    font-family:"Archivo", sans-serif;
+    font-weight:600;
+    font-size:15.5px;
+    margin:0 0 7px;
+    letter-spacing:-.008em;
+    display:grid;
+    grid-template-columns:auto 1fr;
+    gap:9px;
+    max-width:none;
+  }
+  .qa .q .marker{
+    font-family:"IBM Plex Mono", monospace;
+    font-size:12px;
+    color:var(--accent);
+    font-weight:600;
+    padding-top:2px;
+  }
+  .qa .a{color:var(--ink-2); margin:0; padding-left:21px; font-size:14.4px;}
+  .qa .a + .a{margin-top:9px;}
+
+  /* ---------- misc ---------- */
+  .grid2{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; margin-bottom:20px;}
+  .panel{
+    background:var(--surface);
+    border:1px solid var(--rule);
+    border-radius:6px;
+    padding:16px 18px;
+    box-shadow:var(--shadow);
+  }
+  .panel h4{margin-top:0;}
+  .panel p:last-child, .panel ul:last-child{margin-bottom:0;}
+  hr.div{border:none; border-top:1px solid var(--rule); margin:0 0 30px;}
+  footer{
+    grid-column:1/-1;
+    border-top:1px solid var(--rule);
+    padding-top:22px;
+    color:var(--ink-3);
+    font-size:13px;
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none !important; transition:none !important;}
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <p class="eyebrow">AOS Assignment 2 · Code Walkthrough</p>
+    <h1>Everything Inside Your POSIX Shell</h1>
+    <p class="standfirst">A file-by-file, syscall-by-syscall companion to the C++ shell in <code>Projects/posix</code> — how the REPL, parser, pipeline executor, signal layer and raw-mode line editor actually work, plus the limitations an examiner will probe.</p>
+    <div class="metastrip">
+      <span class="chip">11 .cpp files + 1 header</span>
+      <span class="chip">~1,400 lines</span>
+      <span class="chip">g++-15 · gnu++17</span>
+      <span class="chip">30+ system calls</span>
+      <span class="chip">Target: Linux (/proc)</span>
+    </div>
+  </header>
+
+  <nav class="toc" aria-label="Contents">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#s1">The one-paragraph answer</a></li>
+      <li><a href="#s2">Build system</a></li>
+      <li><a href="#s3">Data structures &amp; globals</a></li>
+      <li><a href="#s4">Life of a command</a></li>
+      <li><a href="#s5">File-by-file guide</a></li>
+      <li><a href="#s6">Parsing in detail</a></li>
+      <li><a href="#s7">Pipes: the fd dance</a></li>
+      <li><a href="#s8">Redirection, two ways</a></li>
+      <li><a href="#s9">Built-ins in depth</a></li>
+      <li><a href="#s10">Signals &amp; job control</a></li>
+      <li><a href="#s11">Raw mode &amp; autocomplete</a></li>
+      <li><a href="#s12">History</a></li>
+      <li><a href="#s13">Full syscall table</a></li>
+      <li><a href="#s14">Concept cheat-sheet</a></li>
+      <li><a href="#s15">Known limitations</a></li>
+      <li><a href="#s16">Likely viva questions</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+    <!-- ============ 1 ============ -->
+    <section id="s1">
+      <span class="sectnum">SECTION 01</span>
+      <h2>The one-paragraph answer</h2>
+      <p class="lede">If the examiner opens with "so, what did you build?" — this is the answer.</p>
+      <p>We implemented a POSIX-style command shell in C++. It runs an infinite <strong>read–parse–execute loop</strong>. The read side is a hand-written raw-mode line editor (no <code>readline</code> library) that gives us TAB autocomplete, arrow-key history and cursor movement. The parse side splits a line on <code>;</code> into jobs, each job on <code>|</code> into segments, tokenises each segment and pulls out <code>&lt;</code>, <code>&gt;</code>, <code>&gt;&gt;</code> redirections. The execute side builds a chain of <code>pipe()</code>s, <code>fork()</code>s a child per segment, rewires <code>stdin</code>/<code>stdout</code> with <code>dup2()</code>, and calls <code>execvp()</code>. Seven commands — <code>cd, pwd, echo, ls, pinfo, search, history</code> — are <strong>built in</strong>, meaning they run inside the shell process itself rather than being <code>exec</code>'d, because they either must mutate shell state (<code>cd</code>) or were required to be written from scratch using directory and stat syscalls (<code>ls</code>, <code>pinfo</code>, <code>search</code>). A signal layer forwards Ctrl-C and Ctrl-Z to the current foreground child only, and reaps background children on <code>SIGCHLD</code>.</p>
+      <div class="note">
+        <span class="tag">Framing that scores well</span>
+        <p>Say it as three layers: <strong>input layer</strong> (<code>cmdlineedit.cpp</code>, <code>history.cpp</code>, <code>prompt.cpp</code>) → <strong>parsing layer</strong> (<code>parse.cpp</code>, <code>utils.cpp</code>) → <strong>execution layer</strong> (<code>execution.cpp</code>, <code>buildcommands.cpp</code>, <code>pinfo.cpp</code>, <code>search.cpp</code>), with <code>signal.cpp</code> cutting across all three and <code>main.cpp</code> as the driver.</p>
+      </div>
+    </section>
+
+    <!-- ============ 2 ============ -->
+    <section id="s2">
+      <span class="sectnum">SECTION 02</span>
+      <h2>Build system</h2>
+      <p class="lede">Small, but examiners do ask "how do you compile it?"</p>
+<pre><code>CXX      := g++-15
+CXXFLAGS := -std=gnu++17 -O2 -w
+INCLUDES := -Iinclude
+SRC      := $(wildcard src/*.cpp)
+OBJ      := $(SRC:.cpp=.o)
+BIN      := shell
+
+$(BIN): $(OBJ)
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
+
+src/%.o: src/%.cpp include/shell.hpp
+	$(CXX) $(CXXFLAGS) $(INCLUDES) -c -o $@ $&lt;</code></pre>
+      <ul>
+        <li><code>wildcard</code> auto-collects every <code>.cpp</code> in <code>src/</code>, so adding a file needs no makefile edit.</li>
+        <li>The <strong>pattern rule</strong> <code>src/%.o: src/%.cpp include/shell.hpp</code> lists the header as a prerequisite — touch <code>shell.hpp</code> and every object rebuilds. That's the correct dependency, not a mistake.</li>
+        <li><code>-std=gnu++17</code> rather than <code>-std=c++17</code> because we use GNU extensions and <code>&lt;bits/stdc++.h&gt;</code>.</li>
+        <li><code>$@</code> = target, <code>$^</code> = all prerequisites, <code>$&lt;</code> = first prerequisite. Know these three.</li>
+        <li><code>.PHONY: all clean</code> stops make being confused by a file literally named <code>clean</code>.</li>
+      </ul>
+      <div class="note warn">
+        <span class="tag">Be ready for this</span>
+        <p><code>-w</code> <strong>suppresses all warnings.</strong> The README claims "warnings enabled" — that is now inaccurate. If asked, say: we developed with warnings on and silenced them at submission time to keep the build output clean; the honest fix is <code>-Wall -Wextra</code>.</p>
+        <p>Also: <code>g++-15</code> is a Homebrew/GCC-specific binary and <code>&lt;bits/stdc++.h&gt;</code> is a <strong>libstdc++ internal header</strong>, not standard C++. It pulls in the entire standard library, which slows compilation and won't build under clang/MSVC. The portable answer is to include the specific headers you need.</p>
+      </div>
+    </section>
+
+    <!-- ============ 3 ============ -->
+    <section id="s3">
+      <span class="sectnum">SECTION 03</span>
+      <h2>Data structures &amp; globals</h2>
+      <p class="lede">Three structs carry the whole design. Memorise them — this is the most likely single question.</p>
+<pre><code><span class="kw">struct</span> redir {
+    string in, out_o, out_a;   <span class="cm">// filenames for  &lt;   &gt;   &gt;&gt;</span>
+};
+<span class="kw">struct</span> cmdseg {                <span class="cm">// ONE stage of a pipeline</span>
+    vector&lt;string&gt; arg;        <span class="cm">// argv, redirection tokens already stripped</span>
+    redir r;
+    bool s_is_build = false;   <span class="cm">// is arg[0] one of our 7 built-ins?</span>
+};
+<span class="kw">struct</span> Pipe {                  <span class="cm">// ONE job = whole pipeline</span>
+    vector&lt;cmdseg&gt; seg;        <span class="cm">// seg[0] | seg[1] | seg[2] ...</span>
+    bool bgrnd = false;        <span class="cm">// trailing &amp;</span>
+};</code></pre>
+      <p>Why three separate strings for redirection instead of one <code>out</code> plus an <code>append</code> bool? Because it lets the parser record <code>&gt;</code> and <code>&gt;&gt;</code> independently without losing information, and the executor decides precedence at open time. It is slightly redundant — a defensible answer is "we chose explicitness over compactness."</p>
+
+      <h3>Global state (defined in <code>prompt.cpp</code>, declared <code>extern</code> in <code>shell.hpp</code>)</h3>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th class="mono">Global</th><th class="mono">Type</th><th>Purpose</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">runn</td><td class="mono">bool</td><td>REPL keep-going flag. Set <code>false</code> by <code>exit</code> or Ctrl-D.</td></tr>
+            <tr><td class="mono">homedir</td><td class="mono">string</td><td>The directory the shell was <em>launched</em> from. Acts as <code>~</code> for the shell — it is <strong>not</strong> <code>$HOME</code>. Captured once in <code>main()</code> via <code>getcwd()</code>.</td></tr>
+            <tr><td class="mono">prevdir</td><td class="mono">string</td><td>Previous working directory, so <code>cd -</code> works.</td></tr>
+            <tr><td class="mono">f_pid</td><td class="mono">pid_t</td><td>PID of the current <strong>foreground</strong> child, or <code>-1</code> if none. This one variable is the entire job-control mechanism.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note">
+        <span class="tag">Sharp question, sharp answer</span>
+        <p>"Why is <code>homedir</code> the launch directory and not <code>$HOME</code>?" — Because the assignment specifies the shell's <code>~</code> is the directory where the shell was invoked, so <code>cd ~</code> returns you to the project root, not to <code>/home/user</code>. Note the inconsistency: <code>history.cpp</code> <em>does</em> use the real <code>$HOME</code> via <code>getenv("HOME")</code> for the history file.</p>
+      </div>
+    </section>
+
+    <!-- ============ 4 ============ -->
+    <section id="s4">
+      <span class="sectnum">SECTION 04</span>
+      <h2>Life of a command</h2>
+      <p class="lede">Trace <code>ls -l | grep .cpp &gt; out.txt</code> end to end. If you can narrate this, you can answer 70% of the viva.</p>
+<pre><code>main()                                    <span class="cm">// main.cpp</span>
+ ├─ getcwd()          → homedir = launch dir
+ ├─ singalhandle()    → install SIGCHLD / SIGINT / SIGTSTP handlers
+ ├─ loadhisory()      → read ~/.shell_history into a deque
+ └─ while (runn):
+      ├─ readcmdline()               <span class="cm">// cmdlineedit.cpp — raw mode, TAB, arrows</span>
+      │    └─ prompt()               <span class="cm">// prompt.cpp — &lt;user@host:~/path&gt;</span>
+      ├─ trimming(c)                 <span class="cm">// utils.cpp</span>
+      ├─ addhistory(raw); savehistory()
+      ├─ split_semicolons(c)         <span class="cm">// parse.cpp → vector of job strings</span>
+      └─ for each job:
+           ├─ parse_pipe(job)        <span class="cm">// parse.cpp → Pipe{ seg[], bgrnd }</span>
+           │    ├─ strip trailing '&amp;'
+           │    ├─ split on '|'
+           │    ├─ tokenise() each segment
+           │    ├─ redirections() → pull out &lt; &gt; &gt;&gt;
+           │    └─ mark s_is_build
+           ├─ if arg[0] == "exit" → runn = false
+           └─ run_pipeline(p)        <span class="cm">// execution.cpp</span>
+                └─ for each segment i:
+                     ├─ pipe(pfd) unless last segment
+                     ├─ launch_seg(seg, inpfd, outfd, ...)
+                     │    ├─ if built-in → run_built()      <span class="cm">// in the PARENT process</span>
+                     │    └─ else fork():
+                     │         child : setpgid → dup2 pipes → dup2 files → execvp
+                     │         parent: bg → print [pid]  |  fg → waitpid(WUNTRACED)
+                     └─ close write end, carry read end forward</code></pre>
+      <div class="note">
+        <span class="tag">The single most important sentence</span>
+        <p><strong>Built-ins run in the shell process; external commands run in a forked child.</strong> Everything odd about this codebase — the <code>dup</code>/<code>dup2</code>/restore pattern, why <code>cd</code> works at all, why a built-in in a pipeline can deadlock — follows from that one decision.</p>
+      </div>
+    </section>
+
+    <!-- ============ 5 ============ -->
+    <section id="s5">
+      <span class="sectnum">SECTION 05</span>
+      <h2>File-by-file guide</h2>
+      <p class="lede">What each file is for, its key functions, and the syscalls it owns.</p>
+
+      <div class="filecard">
+        <h3>include/shell.hpp</h3>
+        <p class="role">The single shared header. Every <code>.cpp</code> includes only this.</p>
+        <p>Pulls in <code>&lt;bits/stdc++.h&gt;</code> plus the POSIX headers: <code>unistd.h</code> (fork/exec/dup/read/write), <code>sys/wait.h</code> (waitpid + macros), <code>sys/stat.h</code> (stat/lstat/mode bits), <code>fcntl.h</code> (open flags), <code>pwd.h</code>/<code>grp.h</code> (uid→name), <code>dirent.h</code> (opendir/readdir), <code>signal.h</code>, <code>termios.h</code>, <code>errno.h</code>.</p>
+        <p>Declares the three structs, the four <code>extern</code> globals, and every cross-file function. Guarded with <code>#pragma once</code>.</p>
+        <div class="note bug" style="margin-top:14px;margin-bottom:0">
+          <span class="tag">Inconsistency to own</span>
+          <p>Three declarations don't match their definitions. The header says <code>build_pwd(const vector&lt;string&gt;&amp;, int)</code> and <code>build_echo(const vector&lt;string&gt;&amp;, int)</code>; <code>buildcommands.cpp</code> defines them with a <strong>non-const</strong> reference. C++ treats those as different overloads, so the declared ones are simply never defined — it links only because the call site passes a non-const <code>s.arg</code>. Same story for <code>childhandler()</code>/<code>inthandler()</code>/<code>stphandler()</code>, declared with no parameter but defined as <code>(int)</code>; that works only because they're used inside <code>signal.cpp</code> itself. Correct answer: make the header match the definitions.</p>
+        </div>
+      </div>
+
+      <div class="filecard">
+        <h3>src/main.cpp</h3>
+        <p class="role">The driver. 35 lines. Sets up globals, then runs the REPL.</p>
+        <ul>
+          <li>Captures the launch directory into <code>homedir</code> with <code>getcwd()</code>.</li>
+          <li>Installs signal handlers <em>before</em> the first prompt, so Ctrl-C is safe from line one.</li>
+          <li>Adds the <strong>raw, untrimmed</strong> line to history (variable <code>r</code>), but parses the <strong>trimmed</strong> copy (<code>c</code>) — so history preserves what you typed.</li>
+          <li>Handles <code>exit</code> here rather than as a built-in, because it must break out of the loop, and it's checked <em>per job</em> so <code>echo hi ; exit</code> works.</li>
+        </ul>
+        <div class="syscalls"><span class="lbl">syscalls</span><span class="sc">getcwd</span></div>
+      </div>
+
+      <div class="filecard">
+        <h3>src/prompt.cpp</h3>
+        <p class="role">Renders the prompt, and holds the definitions of all four globals.</p>
+        <dl class="fn">
+          <div><dt>username()</dt><dd><code>getpwuid(getuid())</code> → <code>pw_name</code>. Falls back to <code>"user"</code>.</dd></div>
+          <div><dt>hostname()</dt><dd><code>gethostname()</code> into a 256-byte buffer. Falls back to <code>"host"</code>.</dd></div>
+          <div><dt>tpath()</dt><dd>Replaces a leading <code>homedir</code> with <code>~</code>. Guards against false matches by requiring the next char be <code>/</code> — so <code>/home/karthik2</code> is not shortened when home is <code>/home/karthik</code>.</dd></div>
+          <div><dt>prompt()</dt><dd>Builds <code>&lt;user@host:path&gt;</code> and wraps it in ANSI colour: <code>\x1b[34m</code> (blue) … <code>\x1b[37m</code> (white reset).</dd></div>
+        </dl>
+        <div class="syscalls"><span class="lbl">syscalls</span><span class="sc">getcwd</span><span class="sc">getuid</span><span class="sc">getpwuid</span><span class="sc">gethostname</span></div>
+      </div>
+
+      <div class="filecard">
+        <h3>src/parse.cpp</h3>
+        <p class="role">Turns a raw string into a <code>Pipe</code>. Pure string work — no syscalls at all.</p>
+        <dl class="fn">
+          <div><dt>splspace()</dt><dd>Returns the byte-length of a whitespace run at position <code>t</code>, or 0. Handles ASCII space/tab/CR/LF/VT/FF <em>and</em> UTF-8 whitespace: U+00A0 non-breaking space (<code>C2 A0</code>), U+2000–U+200B and U+202F (<code>E2 80 xx</code>), U+1680 Ogham space, U+3000 ideographic space.</dd></div>
+          <div><dt>tokenise()</dt><dd>Splits on whitespace and breaks out the operators <code>&lt; &gt; | &amp; ;</code> as standalone tokens, with a lookahead so <code>&gt;&gt;</code> stays one token. So <code>ls&gt;out</code> tokenises correctly with no spaces.</dd></div>
+          <div><dt>split_semicolons()</dt><dd>Splits the line on <code>;</code>, trims each piece, drops empties — so <code>ls ;; pwd</code> is harmless.</dd></div>
+          <div><dt>redirections()</dt><dd>Walks the token vector; on <code>&lt;</code>/<code>&gt;</code>/<code>&gt;&gt;</code> takes the <em>next</em> token as the filename, stores it in <code>seg.r</code>, and skips both. Everything else is pushed to a fresh vector that replaces <code>arg</code>. Result: <code>argv</code> is clean by the time execution sees it.</dd></div>
+          <div><dt>parse_pipe()</dt><dd>Strip trailing <code>&amp;</code> → set <code>bgrnd</code>. Split on <code>|</code>. Tokenise + extract redirections per segment. Set <code>s_is_build</code>.</dd></div>
+        </dl>
+        <div class="note" style="margin-top:14px;margin-bottom:0">
+          <span class="tag">Why the Unicode whitespace code exists</span>
+          <p>Because commands copy-pasted from a PDF, a browser or a chat app frequently contain U+00A0 instead of a plain space. Without <code>splspace()</code>, <code>ls&nbsp;-l</code> pasted from a spec sheet would tokenise as one word <code>ls -l</code> and fail with a confusing "command not found". This is a genuinely nice detail to volunteer.</p>
+        </div>
+      </div>
+
+      <div class="filecard">
+        <h3>src/execution.cpp</h3>
+        <p class="role">The heart of the shell: pipes, fork, exec, wait.</p>
+        <dl class="fn">
+          <div><dt>launch_seg()</dt><dd>Runs one pipeline stage. Built-in → <code>run_built()</code> in-process, return. Otherwise <code>fork()</code>; the child wires fds and <code>execvp()</code>s, the parent either prints <code>[pid]</code> (background) or <code>waitpid(WUNTRACED)</code>s (foreground).</dd></div>
+          <div><dt>run_pipeline()</dt><dd>Loops the segments, creating one <code>pipe()</code> per gap, threading the read end of pipe <em>i</em> into segment <em>i+1</em>, closing aggressively.</dd></div>
+        </dl>
+        <p><strong>Order of fd wiring inside the child matters</strong> and is worth stating explicitly: pipe ends first, then file redirections. That means an explicit <code>&gt; out.txt</code> <em>overrides</em> the pipe for that stage, matching real shell behaviour where <code>a | b &gt; f</code> sends b's output to the file.</p>
+        <div class="syscalls"><span class="lbl">syscalls</span><span class="sc">fork</span><span class="sc">execvp</span><span class="sc">waitpid</span><span class="sc">pipe</span><span class="sc">dup2</span><span class="sc">close</span><span class="sc">open</span><span class="sc">write</span><span class="sc">setpgid</span><span class="sc">_exit</span></div>
+      </div>
+
+      <div class="filecard">
+        <h3>src/buildcommands.cpp</h3>
+        <p class="role">The largest file (~446 lines). All built-ins except pinfo, search and history, plus the redirection wrapper they all share.</p>
+        <dl class="fn">
+          <div><dt>is_built()</dt><dd>A <code>static set&lt;string&gt;</code> of the seven built-in names. O(log n) lookup, initialised once.</dd></div>
+          <div><dt>build_cd()</dt><dd>Handles no-arg / <code>~</code> → homedir, <code>-</code> → prevdir (and echoes it), <code>.</code> → no-op, <code>..</code>, <code>~/foo</code> expansion, absolute and relative paths. Saves the old cwd into <code>prevdir</code> <em>after</em> a successful <code>chdir()</code>. Rejects more than one argument.</dd></div>
+          <div><dt>build_pwd()</dt><dd><code>getcwd()</code> + <code>write()</code>.</dd></div>
+          <div><dt>build_echo()</dt><dd>Joins <code>args[1..]</code> with single spaces. Deliberately collapses runs of whitespace, because the tokeniser already discarded them.</dd></div>
+          <div><dt>lists()</dt><dd>The real <code>ls</code> engine. <code>opendir</code>/<code>readdir</code>/<code>closedir</code>, skip dotfiles unless <code>-a</code>, <code>sort()</code>, then for <code>-l</code>: <code>lstat</code> each entry, resolve uid/gid to names with <code>getpwuid</code>/<code>getgrgid</code>, format mtime with <code>localtime</code>+<code>strftime</code>, follow symlinks with <code>readlink</code> for the <code>-&gt; target</code> suffix. Computes max column widths in a first pass so columns align in a second pass.</dd></div>
+          <div><dt>build_ls()</dt><dd>Flag decoding (<code>-a</code>, <code>-l</code>, <code>-al</code>, <code>-la</code>) in any order and any position, multiple path arguments, <code>~</code> expansion. Prints a <code>path:</code> banner and a blank separator when given more than one target — matching real <code>ls</code>. Handles a plain-file argument separately from a directory argument.</dd></div>
+          <div><dt>pad_left / pad_right / basename_only / permission_string / datentime</dt><dd>Formatting helpers. <code>permission_string()</code> lives in <code>utils.cpp</code>; it turns <code>st_mode</code> into <code>drwxr-xr-x</code>.</dd></div>
+          <div><dt>run_built()</dt><dd>The wrapper. Saves the real stdin/stdout with <code>dup()</code>, points them at the file or pipe with <code>dup2()</code>, dispatches on <code>arg[0]</code>, then restores. See §08.</dd></div>
+        </dl>
+        <div class="syscalls"><span class="lbl">syscalls</span><span class="sc">chdir</span><span class="sc">getcwd</span><span class="sc">opendir</span><span class="sc">readdir</span><span class="sc">closedir</span><span class="sc">lstat</span><span class="sc">readlink</span><span class="sc">getpwuid</span><span class="sc">getgrgid</span><span class="sc">dup</span><span class="sc">dup2</span><span class="sc">close</span><span class="sc">write</span><span class="sc">open</span></div>
+      </div>
+
+      <div class="filecard">
+        <h3>src/pinfo.cpp</h3>
+        <p class="role">Process information, read straight out of the <code>/proc</code> pseudo-filesystem.</p>
+        <p>With no argument it reports on the shell itself (<code>getpid()</code>). With an argument it reports on that PID.</p>
+        <ul>
+          <li><strong><code>/proc/&lt;pid&gt;/stat</code></strong> — a single space-separated line. Field 1 is the pid, field 2 is the executable name <em>in parentheses</em>, field 3 is the state character. The parser deliberately finds <code>(</code> and the <em>last</em> <code>)</code> by hand before splitting the rest on whitespace — because a process named <code>my prog (v2)</code> would break a naive <code>iss &gt;&gt; token</code> loop. This is a detail worth volunteering.</li>
+          <li><strong><code>/proc/&lt;pid&gt;/statm</code></strong> — first field is total program size in <em>pages</em>. That's the "memory" number printed.</li>
+          <li><strong><code>/proc/&lt;pid&gt;/exe</code></strong> — a symlink to the binary; resolved with <code>readlink()</code>, then shortened to <code>~/…</code>.</li>
+          <li>Appends <code>+</code> to the state when <code>pid == f_pid</code>, so a foreground job shows <code>R+</code> or <code>S+</code>.</li>
+        </ul>
+        <p>State characters: <code>R</code> running, <code>S</code> sleeping (interruptible), <code>D</code> uninterruptible sleep, <code>Z</code> zombie, <code>T</code> stopped.</p>
+        <div class="syscalls"><span class="lbl">syscalls</span><span class="sc">getpid</span><span class="sc">readlink</span><span class="sc">open (ifstream)</span><span class="sc">read (ifstream)</span><span class="sc">dup</span><span class="sc">dup2</span><span class="sc">write</span><span class="sc">close</span></div>
+        <div class="note warn" style="margin-top:14px;margin-bottom:0">
+          <span class="tag">Platform note</span>
+          <p>Your machine is macOS, which has <strong>no <code>/proc</code></strong>. <code>pinfo</code> will print <code>pinfo h: No such file or directory</code> here and works only on Linux. Demo it on a Linux box or a container. If asked how you'd port it: macOS uses <code>sysctl(KERN_PROC)</code> and <code>proc_pidinfo()</code> instead.</p>
+        </div>
+      </div>
+
+      <div class="filecard">
+        <h3>src/search.cpp</h3>
+        <p class="role">Recursive depth-first search for a file or directory name below the cwd. Prints <code>True</code> or <code>False</code>.</p>
+        <p><code>helpsearch()</code> opens a directory, skips <code>.</code> and <code>..</code> (otherwise it would recurse forever), compares each entry name to the target, and recurses into anything <code>lstat()</code> reports as a directory. Returns as soon as it finds a match — an early exit, not a full walk.</p>
+        <p><strong>Why <code>lstat</code> and not <code>stat</code>?</strong> <code>lstat</code> does not follow symlinks. A symlink pointing at an ancestor directory would otherwise send the recursion into an infinite loop. Good answer to have ready.</p>
+        <div class="syscalls"><span class="lbl">syscalls</span><span class="sc">opendir</span><span class="sc">readdir</span><span class="sc">closedir</span><span class="sc">lstat</span><span class="sc">getcwd</span><span class="sc">dup</span><span class="sc">dup2</span><span class="sc">write</span><span class="sc">close</span></div>
+      </div>
+
+      <div class="filecard">
+        <h3>src/history.cpp</h3>
+        <p class="role">A 20-entry persistent command history in a <code>deque</code>, backed by <code>$HOME/.shell_history</code>.</p>
+        <dl class="fn">
+          <div><dt>is_historyfile()</dt><dd>Resolves the path once: <code>getenv("HOME")</code>, falling back to <code>getpwuid(getuid())-&gt;pw_dir</code>, falling back to <code>"."</code>.</dd></div>
+          <div><dt>loadhisory()</dt><dd>Reads the file at startup, capping at 20 by popping from the front.</dd></div>
+          <div><dt>savehistory()</dt><dd>Rewrites the whole file with <code>ios::trunc</code> after every command.</dd></div>
+          <div><dt>addhistory()</dt><dd>Appends, skipping empty lines and <em>consecutive duplicates</em>, and resets the browse cursor <code>hind</code> to −1.</dd></div>
+          <div><dt>prevhistory / nexthistory</dt><dd>Move <code>hind</code> backwards/forwards for the Up/Down arrows. <code>hind == -1</code> means "not currently browsing"; stepping past the newest entry clears the buffer, which is the behaviour you expect from bash.</dd></div>
+          <div><dt>build_history()</dt><dd>Prints the last <em>n</em> (default 10, clamped to 1–20).</dd></div>
+        </dl>
+        <p>A <code>deque</code> rather than a <code>vector</code> because the cap is enforced by <code>pop_front()</code>, which is O(1) on a deque and O(n) on a vector.</p>
+        <div class="syscalls"><span class="lbl">syscalls</span><span class="sc">getenv</span><span class="sc">getuid</span><span class="sc">getpwuid</span><span class="sc">open/read/write (fstream)</span><span class="sc">dup</span><span class="sc">dup2</span><span class="sc">close</span></div>
+      </div>
+
+      <div class="filecard">
+        <h3>src/cmdlineedit.cpp</h3>
+        <p class="role">A from-scratch line editor in terminal raw mode. This is the file most likely to impress.</p>
+        <dl class="fn">
+          <div><dt>enable() / disable()</dt><dd><code>tcgetattr</code> saves the original <code>termios</code>; a copy clears <code>ECHO</code>, <code>ICANON</code>, <code>IEXTEN</code>, <code>IXON</code>, <code>ICRNL</code> and keeps <code>OPOST</code>; <code>tcsetattr(TCSAFLUSH)</code> applies it. <code>atexit(disable)</code> guarantees the terminal is restored even on an abnormal exit.</dd></div>
+          <div><dt>dir_match()</dt><dd>Filename completion. Splits the token at the last <code>/</code>, <code>opendir</code>s that directory, keeps entries whose name starts with the base, re-attaches the directory prefix.</dd></div>
+          <div><dt>cmd_match()</dt><dd>Command completion. Built-ins first, then every colon-separated entry of <code>$PATH</code>, keeping only entries that pass <code>access(X_OK)</code>, deduplicated with a <code>set</code>.</dd></div>
+          <div><dt>common()</dt><dd>Longest common prefix across all candidates.</dd></div>
+          <div><dt>readcmdline()</dt><dd>The event loop: <code>read()</code> one byte, dispatch.</dd></div>
+        </dl>
+        <h4>Key handling</h4>
+        <div class="tablewrap" style="margin-top:8px">
+          <table>
+            <thead><tr><th class="mono">Byte</th><th>Key</th><th>Behaviour</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">\r \n</td><td>Enter</td><td>Newline, restore cooked mode, return the buffer.</td></tr>
+              <tr><td class="mono">127, \b</td><td>Backspace</td><td>Erase before cursor, redraw the line, walk the cursor back with <code>\b</code>.</td></tr>
+              <tr><td class="mono">\t</td><td>Tab</td><td>Completion. First token → command match; otherwise → path match.</td></tr>
+              <tr><td class="mono num">4</td><td>Ctrl-D</td><td><code>runn = false</code>, restore terminal, exit cleanly.</td></tr>
+              <tr><td class="mono">\x1b [ A/B</td><td>Up / Down</td><td>Previous / next history entry into the editable buffer.</td></tr>
+              <tr><td class="mono">\x1b [ C/D</td><td>Right / Left</td><td>Cursor move; <code>\a</code> bell at the ends.</td></tr>
+              <tr><td>other</td><td>printable</td><td>Insert at cursor, echo it, reprint the tail, then <code>\b</code> back to position.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><code>\r\x1b[2K\r</code> is the redraw sequence: carriage return, "erase entire line", carriage return again.</p>
+        <div class="syscalls"><span class="lbl">syscalls</span><span class="sc">tcgetattr</span><span class="sc">tcsetattr</span><span class="sc">read</span><span class="sc">write</span><span class="sc">opendir</span><span class="sc">readdir</span><span class="sc">closedir</span><span class="sc">access</span><span class="sc">getenv</span><span class="sc">atexit</span></div>
+      </div>
+
+      <div class="filecard">
+        <h3>src/signal.cpp</h3>
+        <p class="role">Four small functions that make Ctrl-C, Ctrl-Z and background reaping behave.</p>
+        <dl class="fn">
+          <div><dt>singalhandle()</dt><dd>Installs <code>SIGCHLD</code> via <code>sigaction</code> with <code>SA_RESTART | SA_NOCLDSTOP</code>; installs <code>SIGINT</code> and <code>SIGTSTP</code> via the older <code>signal()</code>.</dd></div>
+          <div><dt>childhandler()</dt><dd>Loops <code>waitpid(-1, &amp;status, WNOHANG)</code> until it returns ≤ 0, reaping every finished background child. The loop matters because signals are <em>not queued</em> — several children exiting at once may deliver only one SIGCHLD.</dd></div>
+          <div><dt>inthandler() / stphandler()</dt><dd>If <code>f_pid &gt; 0</code>, <code>kill(f_pid, SIGINT/SIGTSTP)</code> and clear the line. If no foreground child, do nothing — so Ctrl-C at an idle prompt never kills the shell.</dd></div>
+        </dl>
+        <div class="syscalls"><span class="lbl">syscalls</span><span class="sc">sigaction</span><span class="sc">sigemptyset</span><span class="sc">signal</span><span class="sc">kill</span><span class="sc">waitpid</span><span class="sc">write</span></div>
+      </div>
+
+      <div class="filecard">
+        <h3>src/utils.cpp</h3>
+        <p class="role">Four shared helpers.</p>
+        <dl class="fn">
+          <div><dt>trimming()</dt><dd>In-place leading/trailing whitespace strip. (The comment says "zeros" — a copy-paste slip; it trims spaces.)</dd></div>
+          <div><dt>ispathdir()</dt><dd><code>stat()</code> + <code>S_ISDIR</code>. Uses <code>stat</code>, not <code>lstat</code>, so a symlink <em>to</em> a directory is treated as a directory — correct for <code>ls</code>.</dd></div>
+          <div><dt>openinputfile()</dt><dd><code>open(O_RDONLY)</code>, <code>perror</code> on failure.</dd></div>
+          <div><dt>openoutputfile()</dt><dd><code>open(O_WRONLY | O_CREAT | (append ? O_APPEND : O_TRUNC), 0644)</code>.</dd></div>
+          <div><dt>permission_string()</dt><dd>Builds <code>drwxr-xr-x</code> from <code>st_mode</code> by testing <code>S_ISDIR</code>/<code>S_ISLNK</code> then the nine <code>S_I{R,W,X}{USR,GRP,OTH}</code> bits.</dd></div>
+        </dl>
+        <div class="syscalls"><span class="lbl">syscalls</span><span class="sc">stat</span><span class="sc">open</span></div>
+      </div>
+    </section>
+
+    <!-- ============ 6 ============ -->
+    <section id="s6">
+      <span class="sectnum">SECTION 06</span>
+      <h2>Parsing in detail</h2>
+      <p class="lede">Worked example: <code>ls -a &gt;&gt; log.txt | grep cpp &amp;</code></p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th class="mono">Step</th><th>Function</th><th>Result</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">1</td><td class="mono">split_semicolons</td><td>One job: <code>ls -a &gt;&gt; log.txt | grep cpp &amp;</code></td></tr>
+            <tr><td class="mono">2</td><td class="mono">parse_pipe</td><td>Trailing <code>&amp;</code> stripped → <code>bgrnd = true</code></td></tr>
+            <tr><td class="mono">3</td><td class="mono">parse_pipe</td><td>Split on <code>|</code> → <code>["ls -a &gt;&gt; log.txt", "grep cpp"]</code></td></tr>
+            <tr><td class="mono">4</td><td class="mono">tokenise</td><td><code>["ls","-a","&gt;&gt;","log.txt"]</code> and <code>["grep","cpp"]</code></td></tr>
+            <tr><td class="mono">5</td><td class="mono">redirections</td><td>seg0: <code>arg=["ls","-a"]</code>, <code>r.out_a="log.txt"</code></td></tr>
+            <tr><td class="mono">6</td><td class="mono">is_built</td><td>seg0 <code>s_is_build=true</code>; seg1 <code>false</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Notice the ordering choice: <strong>semicolons split before pipes</strong>, and the background <code>&amp;</code> is detected before the pipe split. That means <code>&amp;</code> applies to the whole pipeline, not to the last stage — which is what a real shell does.</p>
+      <div class="note warn">
+        <span class="tag">Parser limits — know them before you're told</span>
+        <ul style="margin-bottom:0">
+          <li><strong>No quote handling.</strong> <code>echo "hello world"</code> prints <code>"hello world"</code> <em>with</em> the quote characters, because <code>tokenise()</code> has no quoting state. Two tokens, quotes preserved verbatim.</li>
+          <li><strong>No escape sequences.</strong> <code>\&nbsp;</code> does not escape a space.</li>
+          <li><strong>No variable expansion.</strong> <code>$HOME</code> is passed through literally.</li>
+          <li><strong>No globbing.</strong> <code>*.cpp</code> is passed to the program unexpanded — real shells expand it before <code>exec</code>. External tools that glob themselves still work.</li>
+          <li><strong><code>&amp;</code> only at the very end.</strong> <code>tokenise()</code> emits <code>&amp;</code> as a token, but <code>parse_pipe()</code> only checks the final character, so a mid-line <code>&amp;</code> becomes a stray argv entry rather than a job separator.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 7 ============ -->
+    <section id="s7">
+      <span class="sectnum">SECTION 07</span>
+      <h2>Pipes: the fd dance</h2>
+      <p class="lede">The question with the highest chance of being asked. Learn this diagram.</p>
+      <p><code>pipe(int pfd[2])</code> creates a kernel buffer with two file descriptors: <strong><code>pfd[0]</code> is the read end, <code>pfd[1]</code> is the write end.</strong> Mnemonic: 0 = stdin-like = read, 1 = stdout-like = write.</p>
+
+      <h3>What <code>ls | grep cpp | wc -l</code> looks like</h3>
+      <div class="fdstage">
+        <div class="fdrow">
+          <div class="proc">
+            <div class="pname">child 0 — ls</div>
+            <div class="fd"><b>0</b><span>terminal</span></div>
+            <div class="fd"><b>1</b><span>pipeA[1]</span></div>
+            <div class="fd"><b>2</b><span>terminal</span></div>
+          </div>
+          <div class="link"><div class="lab">pipe A</div><div class="arrow"></div><div class="lab">kernel buf</div></div>
+          <div class="proc">
+            <div class="pname">child 1 — grep</div>
+            <div class="fd"><b>0</b><span>pipeA[0]</span></div>
+            <div class="fd"><b>1</b><span>pipeB[1]</span></div>
+            <div class="fd"><b>2</b><span>terminal</span></div>
+          </div>
+          <div class="link"><div class="lab">pipe B</div><div class="arrow"></div><div class="lab">kernel buf</div></div>
+          <div class="proc">
+            <div class="pname">child 2 — wc</div>
+            <div class="fd"><b>0</b><span>pipeB[0]</span></div>
+            <div class="fd"><b>1</b><span>terminal</span></div>
+            <div class="fd"><b>2</b><span>terminal</span></div>
+          </div>
+        </div>
+      </div>
+
+      <h3>The loop that builds it</h3>
+<pre><code>int inpfd = STDIN_FILENO;               <span class="cm">// first stage reads the terminal</span>
+for (i = 0; i &lt; n; i++) {
+    int outfd = STDOUT_FILENO;
+    bool ilast = (i == n-1);
+    if (!ilast) {
+        pipe(pfd);                       <span class="cm">// pfd[0]=read  pfd[1]=write</span>
+        outfd = pfd[1];                  <span class="cm">// this stage writes into the pipe</span>
+    }
+    launch_seg(seg[i], inpfd, outfd, ilast, bgrnd);
+
+    if (outfd != STDOUT_FILENO) close(outfd);   <span class="cm">// parent drops the write end</span>
+    if (!ilast) {
+        if (inpfd != STDIN_FILENO) close(inpfd); <span class="cm">// drop the old read end</span>
+        inpfd = pfd[0];                          <span class="cm">// carry the new one forward</span>
+    }
+}
+if (inpfd != STDIN_FILENO) close(inpfd);</code></pre>
+
+      <div class="note">
+        <span class="tag">Why closing is not optional</span>
+        <p>A pipe's reader sees <strong>EOF only when every copy of the write end is closed</strong>. <code>fork()</code> duplicates the parent's whole fd table, so after forking <code>ls</code> the write end exists twice — once in the child, once in the parent. If the parent never closed its copy, <code>grep</code> would block forever waiting for an EOF that never arrives. That's why the parent closes <code>outfd</code> immediately after each <code>launch_seg()</code>, and why the child closes <code>inpfd</code>/<code>outfd</code> after <code>dup2</code>.</p>
+      </div>
+
+      <h3>Inside the child, in order</h3>
+<pre><code>if (bckgrnd) setpgid(0, 0);              <span class="cm">// own process group: shields from Ctrl-C</span>
+
+if (inpfd  != STDIN_FILENO)  dup2(inpfd,  STDIN_FILENO);
+if (outfd  != STDOUT_FILENO) dup2(outfd,  STDOUT_FILENO);
+close(inpfd); close(outfd);              <span class="cm">// originals no longer needed</span>
+
+if (!r.in.empty())     { fd = open(...O_RDONLY);              dup2(fd,0); close(fd); }
+if (!r.out_o.empty())  { fd = open(...O_WRONLY|O_CREAT|O_TRUNC,  0666); dup2(fd,1); close(fd); }
+if (!r.out_a.empty())  { fd = open(...O_WRONLY|O_CREAT|O_APPEND, 0666); dup2(fd,1); close(fd); }
+
+execvp(argv[0], argv.data());
+perror("execvp"); _exit(127);            <span class="cm">// only reached if exec FAILED</span></code></pre>
+      <ul>
+        <li><code>dup2(oldfd, newfd)</code> closes <code>newfd</code> if open, then makes it a copy of <code>oldfd</code>. Atomic — that's why it's preferred over <code>close</code>+<code>dup</code>.</li>
+        <li><code>execvp</code> — <strong>v</strong> = argv vector, <strong>p</strong> = search <code>$PATH</code>. The vector must be NULL-terminated; that's the <code>argv.push_back(nullptr)</code>.</li>
+        <li><strong>Exit code 127</strong> is the conventional "command not found".</li>
+        <li><code>_exit()</code> not <code>exit()</code>: <code>_exit</code> is the raw syscall and skips <code>atexit</code> handlers and stdio flushing. In a forked child that inherited the parent's buffered stdio, <code>exit()</code> would flush the parent's buffers a second time and duplicate output.</li>
+      </ul>
+    </section>
+
+    <!-- ============ 8 ============ -->
+    <section id="s8">
+      <span class="sectnum">SECTION 08</span>
+      <h2>Redirection, two ways</h2>
+      <p class="lede">External commands and built-ins need completely different treatment. Explaining <em>why</em> is a strong answer.</p>
+
+      <div class="grid2">
+        <div class="panel">
+          <h4>External — easy</h4>
+          <p>We're already inside a <code>fork()</code>ed child that is about to be replaced by <code>execvp</code>. Its fd table is a private copy, so we can clobber fd 0 and 1 freely. Nothing needs restoring — the process is disposable.</p>
+        </div>
+        <div class="panel">
+          <h4>Built-in — needs save/restore</h4>
+          <p>The built-in runs <strong>in the shell process itself</strong>. If we redirect stdout to <code>out.txt</code> and don't put it back, every future prompt and every future command's output goes into that file and the shell appears to hang silently.</p>
+        </div>
+      </div>
+
+      <h3>The save/restore pattern in <code>run_built()</code></h3>
+<pre><code>int sin = -1, sout = -1;
+
+if (!s.r.in.empty()) {                   <span class="cm">// explicit &lt; file</span>
+    int fd = openinputfile(s.r.in);
+    sin = dup(STDIN_FILENO);             <span class="cm">// SAVE: cheapest free fd now aliases the terminal</span>
+    dup2(fd, STDIN_FILENO);              <span class="cm">// REDIRECT</span>
+    close(fd);
+} else if (inpfd != STDIN_FILENO) {      <span class="cm">// else a pipe was handed to us</span>
+    sin = dup(STDIN_FILENO);
+    dup2(inpfd, STDIN_FILENO);
+}
+<span class="cm">// ... same shape for stdout, choosing out_o (truncate) over out_a (append) ...</span>
+
+<span class="cm">// dispatch: cd / pwd / echo / ls / pinfo / history / search</span>
+
+if (sin  != -1) { dup2(sin,  STDIN_FILENO);  close(sin);  }   <span class="cm">// RESTORE</span>
+if (sout != -1) { dup2(sout, STDOUT_FILENO); close(sout); }</code></pre>
+      <p>Note the dispatch passes <code>STDOUT_FILENO</code> down to <code>build_pwd</code>, <code>build_echo</code> etc. — not the redirect target. By that point fd 1 <em>already is</em> the target, so the individual built-ins just write to fd 1. Their own internal <code>dup</code>/<code>dup2</code> blocks (visible in <code>build_pwd</code>, <code>build_ls</code>, <code>build_pinfo</code>, <code>build_search</code>, <code>build_history</code>) are therefore dead code on this path — they exist so those functions can also be called directly with an arbitrary fd. Honest framing: <strong>defensive redundancy</strong>, and a place the code could be simplified.</p>
+      <div class="note warn">
+        <span class="tag">Minor inconsistency</span>
+        <p><code>utils.cpp:openoutputfile()</code> creates files with mode <code>0644</code>; the external-command path in <code>execution.cpp</code> opens with <code>0666</code>. So <code>echo hi &gt; a</code> (built-in) and <code>cat x &gt; b</code> (external) produce files with different permission bits before umask. Neither is wrong — <code>0666</code> is what bash uses and lets umask decide — but they should match.</p>
+      </div>
+    </section>
+
+    <!-- ============ 9 ============ -->
+    <section id="s9">
+      <span class="sectnum">SECTION 09</span>
+      <h2>Built-ins in depth</h2>
+      <p class="lede">Seven commands, and a defensible reason for each one being built in rather than exec'd.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th class="mono">Command</th><th>Why built in</th><th class="mono">Key syscalls</th></tr></thead>
+          <tbody>
+            <tr><td class="mono"><span class="fnname">cd</span></td><td><strong>Must</strong> be. <code>chdir()</code> affects only the calling process — a forked child would change its own cwd and then die, leaving the shell where it was.</td><td class="mono">chdir, getcwd</td></tr>
+            <tr><td class="mono"><span class="fnname">pwd</span></td><td>Trivial and must report the <em>shell's</em> cwd.</td><td class="mono">getcwd, write</td></tr>
+            <tr><td class="mono"><span class="fnname">echo</span></td><td>Avoids a fork for the most common command.</td><td class="mono">write</td></tr>
+            <tr><td class="mono"><span class="fnname">ls</span></td><td>Assignment required implementing it from scratch.</td><td class="mono">opendir, readdir, closedir, lstat, readlink, getpwuid, getgrgid</td></tr>
+            <tr><td class="mono"><span class="fnname">pinfo</span></td><td>Needs <code>f_pid</code>, shell-internal state, to print the <code>+</code> suffix.</td><td class="mono">getpid, readlink, open, read</td></tr>
+            <tr><td class="mono"><span class="fnname">search</span></td><td>Assignment-specific command; no external equivalent.</td><td class="mono">opendir, readdir, lstat, getcwd</td></tr>
+            <tr><td class="mono"><span class="fnname">history</span></td><td>Reads the shell's in-memory deque, which a child could not see.</td><td class="mono">write</td></tr>
+            <tr><td class="mono"><span class="fnname">exit</span></td><td>Handled in <code>main()</code>, not <code>is_built()</code> — it must break the REPL loop.</td><td class="mono">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>The <code>ls -l</code> line format</h3>
+<pre><code>-rw-r--r--  1 karthik staff  4096 Sep  1 06:16 main.cpp
+│└────────┘ │ └─────┘ └───┘  └──┘ └─────────┘ └──────┘
+│  9 perm   │  owner  group  size    mtime      name
+│   bits    └─ st_nlink (hard link count)
+└─ file type: d=dir  l=symlink  -=regular</code></pre>
+      <p>Column widths are computed in a first pass over all entries (<code>w_links</code>, <code>w_user</code>, <code>w_group</code>, <code>w_size</code>), then applied with <code>pad_left</code> (numbers, right-aligned) and <code>pad_right</code> (names, left-aligned) in a second pass. That's why output stays aligned regardless of terminal width.</p>
+      <p><code>lstat</code> is used rather than <code>stat</code> so a symlink reports as <code>l</code> with its own size, and <code>readlink()</code> appends <code>-&gt; target</code>. Real <code>ls -l</code> does exactly this.</p>
+    </section>
+
+    <!-- ============ 10 ============ -->
+    <section id="s10">
+      <span class="sectnum">SECTION 10</span>
+      <h2>Signals &amp; job control</h2>
+      <p class="lede">Small file, disproportionate viva weight.</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th class="mono">Signal</th><th class="mono">No.</th><th>Trigger</th><th>Our handler</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">SIGINT</td><td class="mono num">2</td><td>Ctrl-C</td><td><code>kill(f_pid, SIGINT)</code> if a foreground child exists; otherwise nothing.</td></tr>
+            <tr><td class="mono">SIGTSTP</td><td class="mono num">20</td><td>Ctrl-Z</td><td><code>kill(f_pid, SIGTSTP)</code> — the child stops (state <code>T</code>), shell regains the prompt.</td></tr>
+            <tr><td class="mono">SIGCHLD</td><td class="mono num">17</td><td>A child exits</td><td>Reap in a <code>WNOHANG</code> loop so background jobs never become zombies.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Why the shell doesn't die on Ctrl-C</h3>
+      <p>Ctrl-C delivers SIGINT to the whole <em>foreground process group</em> — which normally includes the shell. By installing our own handler instead of leaving the default (terminate), the shell survives and re-sends the signal to <code>f_pid</code> only. Background children additionally call <code>setpgid(0,0)</code> to leave the terminal's foreground group entirely, so they never receive terminal-generated signals at all.</p>
+
+      <h3><code>waitpid</code> and the status macros</h3>
+<pre><code>pid_t r = waitpid(pid, &amp;status, WUNTRACED);
+
+WIFEXITED(status)    <span class="cm">// normal return; WEXITSTATUS gives the code</span>
+WIFSIGNALED(status)  <span class="cm">// killed by a signal, e.g. SIGINT</span>
+WIFSTOPPED(status)   <span class="cm">// stopped by SIGTSTP — needs WUNTRACED to be reported</span></code></pre>
+      <ul>
+        <li><strong><code>WUNTRACED</code></strong> is what makes Ctrl-Z work: without it, <code>waitpid</code> would keep blocking on a merely-stopped child and the prompt would never come back.</li>
+        <li><strong><code>WNOHANG</code></strong> in the SIGCHLD handler makes <code>waitpid</code> return immediately instead of blocking — essential inside a handler.</li>
+        <li>The <code>EINTR</code> retry loop around <code>waitpid</code> exists because a signal arriving mid-wait causes it to fail with <code>EINTR</code>; we retry rather than treat that as an error.</li>
+        <li><strong><code>SA_NOCLDSTOP</code></strong> tells the kernel not to send SIGCHLD when a child merely <em>stops</em> — only when it terminates. Without it, Ctrl-Z would fire the reaper.</li>
+        <li><strong><code>SA_RESTART</code></strong> auto-restarts interrupted slow syscalls (like our <code>read()</code> in the line editor) instead of failing them with EINTR.</li>
+      </ul>
+
+      <div class="note bug">
+        <span class="tag">Race condition — have the answer ready</span>
+        <p>The SIGCHLD handler calls <code>waitpid(-1, ...)</code>, which reaps <em>any</em> child — including the foreground one that <code>launch_seg()</code> is simultaneously waiting on. If the handler wins the race, the foreground <code>waitpid(pid, ...)</code> returns <code>-1</code> with <code>errno == ECHILD</code> and prints a spurious <code>waitpid: No such child process</code>. The fix is to make the handler skip <code>f_pid</code>, or to track background PIDs in a set and reap only those.</p>
+        <p>Second issue: signal handlers may only call <strong>async-signal-safe</strong> functions. <code>write()</code> is safe; <code>std::string</code> construction and <code>to_string()</code> (which allocate) are not. That's exactly why the "Background process N exited" <code>write()</code> in <code>childhandler()</code> is <strong>commented out</strong> — so the shell as submitted does not announce background completions, even though the README says it does.</p>
+      </div>
+    </section>
+
+    <!-- ============ 11 ============ -->
+    <section id="s11">
+      <span class="sectnum">SECTION 11</span>
+      <h2>Raw mode &amp; autocomplete</h2>
+      <p class="lede">Why a plain <code>getline()</code> was not enough.</p>
+      <p>A terminal is in <strong>canonical (cooked) mode</strong> by default: the kernel line discipline buffers your input until you press Enter, handles backspace itself, and echoes characters for you. Your program sees only complete lines. That makes TAB completion and arrow-key history impossible — you never see the TAB until the line is submitted.</p>
+      <p><strong>Raw mode</strong> hands every keystroke to the program the instant it's typed.</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th class="mono">termios flag</th><th>Cleared / kept</th><th>Effect</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">ECHO</td><td>cleared</td><td>Kernel stops echoing; we print characters ourselves, so we control the redraw.</td></tr>
+            <tr><td class="mono">ICANON</td><td>cleared</td><td>Byte-at-a-time delivery instead of line-at-a-time. The core change.</td></tr>
+            <tr><td class="mono">IEXTEN</td><td>cleared</td><td>Disables Ctrl-V literal-next.</td></tr>
+            <tr><td class="mono">IXON</td><td>cleared</td><td>Disables Ctrl-S / Ctrl-Q flow control, freeing those keys.</td></tr>
+            <tr><td class="mono">ICRNL</td><td>cleared</td><td>Stops CR being translated to NL, so we can tell Enter (13) from Ctrl-J (10).</td></tr>
+            <tr><td class="mono">OPOST</td><td><strong>kept on</strong></td><td>Output post-processing stays enabled so a bare <code>\n</code> still produces CR+LF. Deliberate — a full raw mode would need <code>\r\n</code> everywhere.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><code>TCSAFLUSH</code> applies the change after pending output drains and discards pending input, so leftover keystrokes don't leak into the new mode.</p>
+
+      <h3>TAB completion logic</h3>
+<pre><code>1. Find the start of the token under the cursor (last space/tab before it).
+2. If that start == 0  → it's the command position  → cmd_match()
+   else                → it's an argument          → dir_match()
+3. 0 matches  → write("\a")            <span class="cm">// bell</span>
+   1 match    → splice it into the buffer, redraw
+   N matches  → longest common prefix:
+                  longer than typed  → insert it (partial completion)
+                  no progress        → print all candidates, reprint prompt</code></pre>
+      <p><code>cmd_match()</code> scans <code>$PATH</code> directory by directory and keeps only entries passing <code>access(full, X_OK)</code> — an executable check, so you don't get completions for non-runnable files. A <code>set</code> dedupes names that appear in several PATH directories.</p>
+      <div class="note bug">
+        <span class="tag">Small bug worth spotting first</span>
+        <p>When listing multiple candidates: <code>write(STDOUT_FILENO, " ", 2)</code> writes <strong>2 bytes</strong> from a 1-character string literal — the space plus its NUL terminator. It should be <code>1</code>. Harmless in practice (terminals ignore NUL) but it is an out-of-intent read.</p>
+      </div>
+    </section>
+
+    <!-- ============ 12 ============ -->
+    <section id="s12">
+      <span class="sectnum">SECTION 12</span>
+      <h2>History</h2>
+      <p class="lede">Persistent across sessions, capped at 20, browsable with the arrow keys.</p>
+      <ul>
+        <li>Storage: <code>static deque&lt;string&gt; HISTORY</code>, cap <code>HISTORY_MAX = 20</code>, file <code>$HOME/.shell_history</code>.</li>
+        <li><code>loadhisory()</code> at startup, <code>savehistory()</code> after <em>every</em> command — so history survives a <code>kill -9</code>, at the cost of rewriting a small file each time.</li>
+        <li>Consecutive duplicates are skipped, so holding Enter on <code>ls</code> doesn't flood the list.</li>
+        <li><code>hind</code> is the browse cursor: <code>-1</code> = not browsing. Up decrements toward index 0; Down increments, and stepping past the newest entry clears the line.</li>
+        <li><code>history</code> prints the last 10; <code>history N</code> prints the last N, clamped to the 1–20 range.</li>
+      </ul>
+      <div class="note bug">
+        <span class="tag">Leftover debug output</span>
+        <p><code>printhistory()</code> starts with <code>fprintf(stderr, "History file: %s\n", ...)</code>. That is debug output that was never removed — every <code>history</code> invocation prints the file path to stderr first. Delete that line before the demo. It also means <code>history &gt; f</code> writes the commands to <code>f</code> but leaks the path line to the terminal, since stderr is not redirected.</p>
+      </div>
+    </section>
+
+    <!-- ============ 13 ============ -->
+    <section id="s13">
+      <span class="sectnum">SECTION 13</span>
+      <h2>Full syscall table</h2>
+      <p class="lede">Every system call and POSIX library function the project uses, with where to find it.</p>
+
+      <h3>Process control</h3>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th class="mono">Call</th><th class="mono">Header</th><th>What it does</th><th class="mono">Used in</th></tr></thead>
+          <tbody>
+            <tr><td class="mono"><span class="fnname">fork()</span></td><td class="mono">unistd.h</td><td>Duplicates the process. Returns 0 in the child, the child's PID in the parent, −1 on error.</td><td class="mono">execution.cpp:7</td></tr>
+            <tr><td class="mono"><span class="fnname">execvp()</span></td><td class="mono">unistd.h</td><td>Replaces the process image. <code>v</code>=argv array, <code>p</code>=search $PATH. Never returns on success.</td><td class="mono">execution.cpp:71</td></tr>
+            <tr><td class="mono"><span class="fnname">waitpid()</span></td><td class="mono">sys/wait.h</td><td>Waits for a specific child (or −1 = any). Flags <code>WUNTRACED</code>, <code>WNOHANG</code>.</td><td class="mono">execution.cpp:88, signal.cpp:7</td></tr>
+            <tr><td class="mono"><span class="fnname">_exit()</span></td><td class="mono">unistd.h</td><td>Terminates immediately without flushing stdio or running atexit handlers.</td><td class="mono">execution.cpp</td></tr>
+            <tr><td class="mono"><span class="fnname">setpgid()</span></td><td class="mono">unistd.h</td><td><code>setpgid(0,0)</code> puts the caller in a new process group of its own.</td><td class="mono">execution.cpp:15</td></tr>
+            <tr><td class="mono"><span class="fnname">getpid()</span></td><td class="mono">unistd.h</td><td>Caller's PID — the default target for <code>pinfo</code>.</td><td class="mono">pinfo.cpp:4</td></tr>
+            <tr><td class="mono"><span class="fnname">kill()</span></td><td class="mono">signal.h</td><td>Sends a signal to a PID. Used to forward SIGINT/SIGTSTP.</td><td class="mono">signal.cpp:15,25</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>File descriptors &amp; I/O</h3>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th class="mono">Call</th><th class="mono">Header</th><th>What it does</th><th class="mono">Used in</th></tr></thead>
+          <tbody>
+            <tr><td class="mono"><span class="fnname">pipe()</span></td><td class="mono">unistd.h</td><td>Creates a unidirectional channel: <code>fd[0]</code> read, <code>fd[1]</code> write.</td><td class="mono">execution.cpp:115</td></tr>
+            <tr><td class="mono"><span class="fnname">dup()</span></td><td class="mono">unistd.h</td><td>Copies an fd to the lowest free number. Used to <em>save</em> the real stdin/stdout.</td><td class="mono">buildcommands, pinfo, search, history</td></tr>
+            <tr><td class="mono"><span class="fnname">dup2()</span></td><td class="mono">unistd.h</td><td>Copies an fd to a <em>specific</em> number, closing it first. Atomic.</td><td class="mono">execution.cpp, buildcommands.cpp, pinfo.cpp, search.cpp, history.cpp</td></tr>
+            <tr><td class="mono"><span class="fnname">open()</span></td><td class="mono">fcntl.h</td><td>Opens a file. Flags: <code>O_RDONLY</code>, <code>O_WRONLY</code>, <code>O_CREAT</code>, <code>O_TRUNC</code>, <code>O_APPEND</code>.</td><td class="mono">utils.cpp:22,30; execution.cpp:43,55</td></tr>
+            <tr><td class="mono"><span class="fnname">close()</span></td><td class="mono">unistd.h</td><td>Releases an fd. Critical for pipe EOF semantics.</td><td class="mono">throughout</td></tr>
+            <tr><td class="mono"><span class="fnname">read()</span></td><td class="mono">unistd.h</td><td>Raw byte read — one keystroke at a time in the line editor.</td><td class="mono">cmdlineedit.cpp:119,241,242</td></tr>
+            <tr><td class="mono"><span class="fnname">write()</span></td><td class="mono">unistd.h</td><td>Raw byte write. Preferred over <code>cout</code> because it's unbuffered and async-signal-safe.</td><td class="mono">throughout</td></tr>
+            <tr><td class="mono"><span class="fnname">access()</span></td><td class="mono">unistd.h</td><td>Permission check; <code>X_OK</code> tests executability for PATH completion.</td><td class="mono">cmdlineedit.cpp:79</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Filesystem &amp; metadata</h3>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th class="mono">Call</th><th class="mono">Header</th><th>What it does</th><th class="mono">Used in</th></tr></thead>
+          <tbody>
+            <tr><td class="mono"><span class="fnname">stat()</span></td><td class="mono">sys/stat.h</td><td>File metadata, <strong>following</strong> symlinks.</td><td class="mono">utils.cpp:17</td></tr>
+            <tr><td class="mono"><span class="fnname">lstat()</span></td><td class="mono">sys/stat.h</td><td>File metadata, <strong>not</strong> following symlinks — needed for <code>ls -l</code> and loop-free recursion.</td><td class="mono">buildcommands.cpp:197,303; search.cpp:20</td></tr>
+            <tr><td class="mono"><span class="fnname">readlink()</span></td><td class="mono">unistd.h</td><td>Reads a symlink's target. Used for <code>-&gt;</code> in <code>ls -l</code> and for <code>/proc/pid/exe</code>.</td><td class="mono">buildcommands.cpp:215,335; pinfo.cpp:47</td></tr>
+            <tr><td class="mono"><span class="fnname">opendir()</span></td><td class="mono">dirent.h</td><td>Opens a directory stream.</td><td class="mono">buildcommands.cpp, search.cpp, cmdlineedit.cpp</td></tr>
+            <tr><td class="mono"><span class="fnname">readdir()</span></td><td class="mono">dirent.h</td><td>Returns the next <code>struct dirent</code>, or NULL at the end.</td><td class="mono">same three files</td></tr>
+            <tr><td class="mono"><span class="fnname">closedir()</span></td><td class="mono">dirent.h</td><td>Closes the stream.</td><td class="mono">same three files</td></tr>
+            <tr><td class="mono"><span class="fnname">chdir()</span></td><td class="mono">unistd.h</td><td>Changes the calling process's cwd. The reason <code>cd</code> must be a built-in.</td><td class="mono">buildcommands.cpp:74</td></tr>
+            <tr><td class="mono"><span class="fnname">getcwd()</span></td><td class="mono">unistd.h</td><td>Current working directory into a buffer.</td><td class="mono">main.cpp, prompt.cpp, buildcommands.cpp, search.cpp</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Identity, terminal &amp; signals</h3>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th class="mono">Call</th><th class="mono">Header</th><th>What it does</th><th class="mono">Used in</th></tr></thead>
+          <tbody>
+            <tr><td class="mono"><span class="fnname">getuid()</span></td><td class="mono">unistd.h</td><td>Real user ID.</td><td class="mono">prompt.cpp:9, history.cpp:14</td></tr>
+            <tr><td class="mono"><span class="fnname">getpwuid()</span></td><td class="mono">pwd.h</td><td>uid → <code>passwd</code> record (username, home dir).</td><td class="mono">prompt.cpp, buildcommands.cpp, history.cpp</td></tr>
+            <tr><td class="mono"><span class="fnname">getgrgid()</span></td><td class="mono">grp.h</td><td>gid → group name, for <code>ls -l</code>.</td><td class="mono">buildcommands.cpp:206,311</td></tr>
+            <tr><td class="mono"><span class="fnname">gethostname()</span></td><td class="mono">unistd.h</td><td>Machine name for the prompt.</td><td class="mono">prompt.cpp:16</td></tr>
+            <tr><td class="mono"><span class="fnname">tcgetattr()</span></td><td class="mono">termios.h</td><td>Reads terminal attributes — used to save the original mode.</td><td class="mono">cmdlineedit.cpp:10</td></tr>
+            <tr><td class="mono"><span class="fnname">tcsetattr()</span></td><td class="mono">termios.h</td><td>Applies terminal attributes. <code>TCSAFLUSH</code> = after drain, discard input.</td><td class="mono">cmdlineedit.cpp:6,16</td></tr>
+            <tr><td class="mono"><span class="fnname">sigaction()</span></td><td class="mono">signal.h</td><td>Modern, portable handler installation with flag control.</td><td class="mono">signal.cpp:36</td></tr>
+            <tr><td class="mono"><span class="fnname">sigemptyset()</span></td><td class="mono">signal.h</td><td>Clears the mask of signals blocked during the handler.</td><td class="mono">signal.cpp:34</td></tr>
+            <tr><td class="mono"><span class="fnname">signal()</span></td><td class="mono">signal.h</td><td>Older handler API. Used for SIGINT/SIGTSTP.</td><td class="mono">signal.cpp:37,38</td></tr>
+            <tr><td class="mono"><span class="fnname">getenv()</span></td><td class="mono">stdlib.h</td><td>Reads <code>$HOME</code> and <code>$PATH</code>.</td><td class="mono">history.cpp:12, cmdlineedit.cpp:63</td></tr>
+            <tr><td class="mono"><span class="fnname">atexit()</span></td><td class="mono">stdlib.h</td><td>Registers <code>disable()</code> so the terminal is always restored.</td><td class="mono">cmdlineedit.cpp:11</td></tr>
+            <tr><td class="mono"><span class="fnname">perror()</span></td><td class="mono">stdio.h</td><td>Prints a message plus <code>strerror(errno)</code>.</td><td class="mono">throughout</td></tr>
+            <tr><td class="mono"><span class="fnname">localtime / strftime</span></td><td class="mono">ctime</td><td>Formats mtime as <code>%b %e %H:%M</code> for <code>ls -l</code>.</td><td class="mono">buildcommands.cpp:156</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note">
+        <span class="tag">If asked "which of these are true system calls?"</span>
+        <p>True kernel syscalls: <code>fork, execve</code> (under <code>execvp</code>), <code>wait4</code> (under <code>waitpid</code>), <code>pipe, dup, dup2, open, close, read, write, chdir, getcwd, stat, lstat, readlink, access, kill, setpgid, getpid, getuid, gethostname, getdents64</code> (under <code>readdir</code>), <code>rt_sigaction</code> (under <code>sigaction</code>/<code>signal</code>), <code>ioctl</code> (under <code>tcgetattr</code>/<code>tcsetattr</code>). Library functions that are <em>not</em> syscalls: <code>execvp</code> itself (a wrapper that does PATH search then <code>execve</code>), <code>opendir/readdir/closedir</code>, <code>getpwuid/getgrgid</code> (they read <code>/etc/passwd</code>, <code>/etc/group</code>), <code>perror</code>, <code>atexit</code>, <code>getenv</code>, <code>localtime</code>, <code>strftime</code>. Saying this distinction unprompted lands well.</p>
+      </div>
+    </section>
+
+    <!-- ============ 14 ============ -->
+    <section id="s14">
+      <span class="sectnum">SECTION 14</span>
+      <h2>Concept cheat-sheet</h2>
+      <p class="lede">The theory an examiner will circle back to.</p>
+
+      <div class="grid2">
+        <div class="panel">
+          <h4>fork vs exec vs wait</h4>
+          <p><code>fork</code> creates a process (two copies of the same program). <code>exec</code> replaces a program (same process, new image, same PID). <code>wait</code> synchronises. A shell needs all three: fork to keep itself alive, exec to become the command, wait so the prompt returns at the right time.</p>
+        </div>
+        <div class="panel">
+          <h4>What fork copies</h4>
+          <p>Memory (copy-on-write), the <strong>file-descriptor table</strong>, signal dispositions, cwd, environment. Not copied: the PID, the parent PID, pending signals, file locks. The fd-table copy is what makes pipes work — and what makes closing mandatory.</p>
+        </div>
+        <div class="panel">
+          <h4>Zombie process</h4>
+          <p>A child that has exited but whose exit status nobody has collected. It holds a process-table slot. Our <code>SIGCHLD</code> handler prevents these for background jobs; the foreground <code>waitpid</code> handles the rest.</p>
+        </div>
+        <div class="panel">
+          <h4>Orphan process</h4>
+          <p>A child whose parent exited first. <code>init</code>/<code>systemd</code> (PID 1) adopts it and reaps it. Background jobs running when you <code>exit</code> the shell become orphans.</p>
+        </div>
+        <div class="panel">
+          <h4>Why dup2 and not close+dup</h4>
+          <p><code>dup2(old, 1)</code> is a single atomic operation. <code>close(1); dup(old);</code> relies on 1 being the lowest free fd — if a signal handler opened a file in the gap, you'd get the wrong number. dup2 removes the race.</p>
+        </div>
+        <div class="panel">
+          <h4>Pipe capacity</h4>
+          <p>64 KB on Linux by default. A writer that fills it blocks until a reader drains it. This is what makes streaming pipelines work — and what causes the built-in deadlock in §15.</p>
+        </div>
+        <div class="panel">
+          <h4>fd 0, 1, 2</h4>
+          <p><code>STDIN_FILENO</code>=0, <code>STDOUT_FILENO</code>=1, <code>STDERR_FILENO</code>=2. We never redirect fd 2 — this shell has no <code>2&gt;</code> support, which is why <code>perror</code> messages always reach the terminal.</p>
+        </div>
+        <div class="panel">
+          <h4>Process group &amp; foreground</h4>
+          <p>The terminal delivers Ctrl-C/Ctrl-Z to its <em>foreground process group</em>. <code>setpgid(0,0)</code> moves a background child out of that group so it survives Ctrl-C. A full implementation would also use <code>tcsetpgrp()</code> to hand the terminal to the foreground job.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 15 ============ -->
+    <section id="s15">
+      <span class="sectnum">SECTION 15</span>
+      <h2>Known limitations</h2>
+      <p class="lede">Naming a limitation before the examiner does converts a weakness into evidence you understand the system. Rank these by how likely they are to come up.</p>
+
+      <div class="note bug">
+        <span class="tag">1 · Built-ins in a pipeline can deadlock</span>
+        <p><code>launch_seg()</code> runs a built-in <strong>synchronously in the shell process</strong>, before the next stage has even been forked. So in <code>ls | grep x</code>, <code>ls</code> writes into the pipe with no reader yet running. If its output exceeds the 64 KB pipe buffer, <code>write()</code> blocks forever and the shell hangs. Under 64 KB it works fine, which is why it survives normal testing.</p>
+        <p><strong>Fix:</strong> fork built-ins too when they appear in a pipeline — run in-process only when the pipeline has exactly one segment. That preserves <code>cd</code>'s semantics while making pipelines safe.</p>
+      </div>
+
+      <div class="note bug">
+        <span class="tag">2 · Background applies per-process, and nothing is waited on</span>
+        <p><code>bgrnd</code> is passed to every segment, so <code>a | b &amp;</code> prints two PIDs rather than one job. There is also no job table — no <code>jobs</code>, <code>fg</code> or <code>bg</code> command, so a Ctrl-Z'd process is stopped with no way to resume it from inside this shell.</p>
+      </div>
+
+      <div class="note bug">
+        <span class="tag">3 · SIGCHLD races the foreground waitpid</span>
+        <p>Detailed in §10. The handler's <code>waitpid(-1, …)</code> can reap the foreground child, making the foreground wait fail with <code>ECHILD</code>.</p>
+      </div>
+
+      <div class="note warn">
+        <span class="tag">4 · No quoting, escaping, globbing or variable expansion</span>
+        <p>See §06. <code>echo "a b"</code> keeps its quotes. This is the most visible functional gap.</p>
+      </div>
+
+      <div class="note warn">
+        <span class="tag">5 · No stderr redirection, no <code>2&gt;</code>, no <code>&amp;&amp;</code> / <code>||</code></span>
+        <p>Only <code>&lt;</code>, <code>&gt;</code>, <code>&gt;&gt;</code> and <code>|</code>. Conditional operators are unsupported — note that the README's claim about <code>echo a || echo b</code> refers to it not <em>crashing</em>, not to it working.</p>
+      </div>
+
+      <div class="note warn">
+        <span class="tag">6 · Return value of a foreground command is inverted</span>
+        <p><code>launch_seg</code> returns <code>WIFEXITED(status)</code> — which is <strong>1 when the process exited normally</strong>, regardless of its exit code. A shell status convention is 0 for success. It should be <code>WEXITSTATUS(status)</code>. Nothing consumes the value today, so it's latent.</p>
+      </div>
+
+      <div class="note warn">
+        <span class="tag">7 · Platform &amp; portability</span>
+        <p><code>pinfo</code> needs <code>/proc</code> (Linux only — will not run on your macOS machine). <code>&lt;bits/stdc++.h&gt;</code> and <code>g++-15</code> tie the build to GCC. <code>-w</code> hides all warnings.</p>
+      </div>
+
+      <div class="note warn">
+        <span class="tag">8 · Cosmetic leftovers</span>
+        <p>Debug <code>fprintf</code> in <code>printhistory()</code>; commented-out background-exit message in <code>childhandler()</code>; commented-out debug loop in <code>parse_pipe()</code>; an unused <code>stringstream ss</code> in <code>parse_pipe()</code>; a dead <code>home &amp;&amp; parent</code> branch in <code>build_cd()</code>; header/definition signature mismatches; <code>write(" ", 2)</code> off-by-one in the completion lister.</p>
+      </div>
+    </section>
+
+    <!-- ============ 16 ============ -->
+    <section id="s16">
+      <span class="sectnum">SECTION 16</span>
+      <h2>Likely viva questions</h2>
+      <p class="lede">Rehearse these out loud. The wording of the answer matters as much as the content.</p>
+
+      <div class="qa">
+        <p class="q"><span class="marker">Q</span><span>Why must <code>cd</code> be a built-in?</span></p>
+        <p class="a"><code>chdir()</code> changes the working directory of <em>the calling process only</em>. If we forked a child to run <code>cd</code>, the child would change its own cwd and immediately exit; the shell's cwd would be untouched. So <code>cd</code> has to execute inside the shell process itself. The same reasoning applies to <code>history</code>, which reads the shell's in-memory deque, and to <code>exit</code>.</p>
+      </div>
+
+      <div class="qa">
+        <p class="q"><span class="marker">Q</span><span>Walk me through what happens when I type <code>a | b | c</code>.</span></p>
+        <p class="a">Three segments. The loop creates pipe A before forking <code>a</code>, giving <code>a</code>'s stdout to <code>A[1]</code>; the parent closes <code>A[1]</code> and keeps <code>A[0]</code>. Next iteration creates pipe B, forks <code>b</code> with stdin = <code>A[0]</code> and stdout = <code>B[1]</code>; parent closes both <code>B[1]</code> and <code>A[0]</code>, keeps <code>B[0]</code>. Last iteration forks <code>c</code> with stdin = <code>B[0]</code> and stdout left as the terminal, then closes <code>B[0]</code>. Two pipes, three children.</p>
+      </div>
+
+      <div class="qa">
+        <p class="q"><span class="marker">Q</span><span>Why do you close the pipe ends so carefully?</span></p>
+        <p class="a">Because a reader gets EOF only when <em>every</em> descriptor referring to the write end is closed. <code>fork</code> copies the fd table, so each write end exists in at least two processes. If the shell held a stray copy, the downstream command would block forever waiting for an EOF that never arrives. Leaking fds would also eventually hit the per-process limit.</p>
+      </div>
+
+      <div class="qa">
+        <p class="q"><span class="marker">Q</span><span>Difference between <code>dup</code> and <code>dup2</code>?</span></p>
+        <p class="a"><code>dup(fd)</code> returns the lowest available descriptor number. <code>dup2(old, new)</code> targets a specific number, closing it first if it was open, atomically. We use <code>dup</code> to <em>save</em> the terminal's stdout before redirecting a built-in, and <code>dup2</code> to <em>install</em> a redirection at fd 0 or 1.</p>
+      </div>
+
+      <div class="qa">
+        <p class="q"><span class="marker">Q</span><span>Why <code>_exit()</code> instead of <code>exit()</code> after a failed <code>execvp</code>?</span></p>
+        <p class="a"><code>exit()</code> flushes stdio buffers and runs <code>atexit</code> handlers. The forked child inherited a copy of the parent's buffers, so flushing them would print the parent's pending output a second time. It would also run our <code>atexit(disable)</code> terminal restore from the wrong process. <code>_exit()</code> is the raw syscall and does neither.</p>
+      </div>
+
+      <div class="qa">
+        <p class="q"><span class="marker">Q</span><span>Why doesn't Ctrl-C kill your shell?</span></p>
+        <p class="a">Because we replaced SIGINT's default disposition with our own handler. It checks <code>f_pid</code> — the PID of the current foreground child — and forwards the signal there with <code>kill()</code>. If <code>f_pid</code> is −1 (idle prompt) the handler does nothing at all, so the shell just redraws.</p>
+      </div>
+
+      <div class="qa">
+        <p class="q"><span class="marker">Q</span><span>What does <code>WUNTRACED</code> do, and why do you need it?</span></p>
+        <p class="a">It makes <code>waitpid</code> also return when a child is <em>stopped</em>, not only when it terminates. Without it, Ctrl-Z would stop the child but <code>waitpid</code> would keep blocking, and the shell would freeze with no prompt.</p>
+      </div>
+
+      <div class="qa">
+        <p class="q"><span class="marker">Q</span><span>What is a zombie? Does your shell create them?</span></p>
+        <p class="a">A zombie is a terminated process whose exit status hasn't been collected, still occupying a process-table entry. Foreground children are reaped by the blocking <code>waitpid</code>. Background children are reaped by the <code>SIGCHLD</code> handler's <code>WNOHANG</code> loop. So no persistent zombies — though there's a race where the handler reaps the foreground child first, which I'd fix by having the handler skip <code>f_pid</code>.</p>
+      </div>
+
+      <div class="qa">
+        <p class="q"><span class="marker">Q</span><span>Why raw mode? Why not just <code>getline</code>?</span></p>
+        <p class="a">In canonical mode the kernel buffers input until Enter, so the program never sees a TAB or an arrow key as it's pressed — autocomplete and history browsing are impossible. Clearing <code>ICANON</code> gives byte-at-a-time delivery and clearing <code>ECHO</code> lets us control the redraw ourselves. We save the original <code>termios</code> and register <code>atexit(disable)</code> so the terminal is always restored.</p>
+      </div>
+
+      <div class="qa">
+        <p class="q"><span class="marker">Q</span><span>How do arrow keys arrive at your program?</span></p>
+        <p class="a">As a three-byte escape sequence: <code>ESC</code> (0x1B), <code>[</code>, then a letter — <code>A</code> up, <code>B</code> down, <code>C</code> right, <code>D</code> left. On seeing 0x1B we do two more <code>read()</code> calls to consume the rest of the sequence, then dispatch on the final byte.</p>
+      </div>
+
+      <div class="qa">
+        <p class="q"><span class="marker">Q</span><span>How does <code>pinfo</code> get its data?</span></p>
+        <p class="a">From <code>/proc</code>, Linux's process pseudo-filesystem. Field 3 of <code>/proc/&lt;pid&gt;/stat</code> is the state character; the first field of <code>/proc/&lt;pid&gt;/statm</code> is total program size in pages; <code>/proc/&lt;pid&gt;/exe</code> is a symlink to the binary, resolved with <code>readlink()</code>. We parse the executable name out by locating the parentheses manually, because a process name can itself contain spaces and would break a naive tokeniser.</p>
+      </div>
+
+      <div class="qa">
+        <p class="q"><span class="marker">Q</span><span>Why <code>lstat</code> rather than <code>stat</code> in <code>search</code>?</span></p>
+        <p class="a">Because <code>lstat</code> reports on the symlink itself instead of its target. If a symlink pointed at one of its own ancestor directories, <code>stat</code> would report a directory and the recursion would loop forever. <code>lstat</code> makes the traversal safe.</p>
+      </div>
+
+      <div class="qa">
+        <p class="q"><span class="marker">Q</span><span>How would you add <code>&amp;&amp;</code> and <code>||</code>?</span></p>
+        <p class="a">First fix <code>launch_seg</code> to return <code>WEXITSTATUS(status)</code> instead of <code>WIFEXITED</code>, so an exit code is actually available. Then add a split above the pipe split that produces a list of (pipeline, connector) pairs, and in <code>main</code> evaluate left to right, skipping the next pipeline when the previous status doesn't match the connector.</p>
+      </div>
+
+      <div class="qa">
+        <p class="q"><span class="marker">Q</span><span>How would you add quoting?</span></p>
+        <p class="a">Give <code>tokenise()</code> a small state machine: a flag for "inside single quotes" and one for "inside double quotes". While a flag is set, whitespace and the operator characters <code>&lt; &gt; | &amp; ;</code> are treated as ordinary characters, and the quote characters themselves are not emitted. A backslash outside quotes escapes the next character. That's a contained change — nothing downstream of the tokeniser would need to move.</p>
+      </div>
+
+      <div class="qa">
+        <p class="q"><span class="marker">Q</span><span>What's the weakest part of your implementation?</span></p>
+        <p class="a">Running built-ins in-process inside a pipeline. It's correct for <code>cd</code> and it avoids a fork, but it means a built-in writes into a pipe before the reader exists, so output over the 64 KB pipe buffer deadlocks. The right design forks built-ins whenever the pipeline has more than one segment and keeps the in-process path only for a single command.</p>
+      </div>
+    </section>
+
+    <hr class="div">
+    <p style="color:var(--ink-3);font-size:13.5px;max-width:70ch;">Line references match the source as of 1 Sep 2026. Before the demo, consider deleting the debug <code>fprintf</code> in <code>printhistory()</code> and running on a Linux machine so <code>pinfo</code> works.</p>
+
+  </main>
+
+  <footer>Study companion for the AOS Assignment 2 POSIX shell · <span class="mono">Projects/posix</span></footer>
+</div>
+</body>
+</html>
